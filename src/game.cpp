@@ -127,13 +127,13 @@ void Game::stepFoes(float dt) {
             } else if (f.act == 5) { // the Weaver reels himself across the roof
                 an = Anim::Zip; if (f.t > .35f && !f.hitDone) { f.hitDone = true; burst(f.pos + V3{0,1,0}, 22, {.70f,.45f,1.f}, 7, .14f, .5f, true); V3 q = p.pos + yawDir(rng.f(-PI, PI)) * 3.6f; if (city.floorAt(q + V3{0,.5f,0}) > f.home.y - .8f) f.pos = {q.x, f.home.y + .1f, q.z}; else f.pos = f.home; f.vel = {}; burst(f.pos + V3{0,1,0}, 22, {.70f,.45f,1.f}, 7, .14f, .5f, true); sfx(S_ZIP, .8f, .6f); } if (f.t > .75f) { f.act = 0; f.cool = .15f; } }
             V3 h = flat(f.vel); V3 nh = h + (want - h) * damp(f.act == 1 && f.t > .5f ? 4 : 9, dt); V3 np = f.pos + nh * .35f; if (city.floorAt(np + V3{0,.5f,0}) < f.pos.y - 1.2f) nh = {}; f.vel = {nh.x, f.vel.y, nh.z}; // never step off a roof on its own
-            if (an == Anim::Guard && len(nh) > 1) { an = len(nh) > 3.5f ? Anim::Run : Anim::Walk; ph = r.phase + dt * (4 + len(nh)); } if (an == Anim::Guard && !aware) an = Anim::Idle;
+            if (an == Anim::Guard && len(nh) > 1) { an = len(nh) > 3.5f ? Anim::Run : Anim::Walk; ph = r.phase + dt * 2 * PI * len(nh) / (1.3f + .28f * len(nh)); } if (an == Anim::Guard && !aware) an = Anim::Idle;
         }
         for (Foe& o : foes) if (&o != &f && !o.dead) { V3 s = flat(f.pos - o.pos); float l = len(s); if (l < 1.3f && l > .01f) f.pos += s / l * (1.3f - l) * 4 * dt; }
         f.pos += f.vel * dt; collide(f.pos, f.vel, .42f * sc, 1.75f * sc, &wall, &ground); if (ground) { f.air = false; if (f.stun > 0) f.vel = f.vel * (1 - 4 * dt); }
         if (f.pos.y < f.home.y - 9) { if (isBoss(f.kind)) { f.pos = f.home + V3{0,.2f,0}; f.vel = {}; f.act = 0; f.cool = 1; } else { f.hp = 0; killFoe(f); continue; } }
         if (f.kind == FOE_GADFLY && inStage(ST_LOSE)) f.hp = std::max(f.hp, f.maxHp * .4f);
-        r.set(an); r.phase = ph; r.pos = f.pos; r.fwd = yawDir(f.yaw); r.up = {0,1,0}; r.update(dt, len(flat(f.vel)), an == Anim::Punch2 ? 28 : 11);
+        r.set(an); r.phase = ph; r.pos = f.pos; r.fwd = yawDir(f.yaw); r.up = {0,1,0}; r.update(dt, len(flat(f.vel)), an == Anim::Punch2 ? 28 : an == Anim::Run || an == Anim::Walk ? 20 : 11);
     }
     foes.erase(std::remove_if(foes.begin(), foes.end(), [&](const Foe& f) { return f.dead && f.deadT > 6; }), foes.end());
     for (Shot& s : shots) { s.life -= dt; if (s.r < 0) { s.p += s.v * dt; for (Foe& f : foes) if (!f.dead && s.life > 0 && len(f.pos + V3{0, f.kind == FOE_DRONE ? 0 : .9f, 0} - s.p) < 1.4f) { bool big = f.kind >= FOE_BRUTE; f.tied = f.kind == FOE_NODE ? 0.f : isBoss(f.kind) ? .9f : big ? 2.f : 4.5f; f.stun = f.tied; f.act = 0; f.shield = 0; f.vel = {}; s.life = 0; sfx(S_LATCH); pop(s.p, "Tied up", {.98f,.86f,.50f}, 44); } continue; } if (s.wave) { s.r += 15 * dt; float d = len(flat(p.pos - s.p)); if (fabsf(d - s.r) < .8f && p.pos.y < s.p.y + .9f && p.pos.y > s.p.y - 1.5f) hurt(18, s.p); } else { float l = len(s.v) * dt; if (city.ray(s.p, norm(s.v), l).box >= 0) { s.life = 0; burst(s.p, 6, AMBER, 4, .06f, .25f, true); } s.p += s.v * dt; if (len(p.pos + V3{0,1.f,0} - s.p) < .8f && p.invuln <= 0) { hurt(11, s.p - s.v); s.life = 0; } } }
@@ -243,9 +243,9 @@ void Game::stepRoam(float dt) {
     else if (alive() == 0) { trouble = false; troubleT = rng.f(35, 65); troubles++; note(troubleName + " is clear", bestHits > 5 ? "Best combo " + std::to_string(bestHits) : ""); addXp(70); sfx(S_DONE, .8f); p.focusBar = std::min(100.f, p.focusBar + 15); }
     else if (len(p.pos - troubleAt) > 270) { trouble = false; troubleT = 30; foes.clear(); }
 }
-void Game::stepTutorial(float dt) {
+void Game::stepTutorial(float dt) { // the launch is explained once the basics are done
     (void)dt; if (tut >= 4) return; if (tut == 0) { slowT += len(flat(p.vel)) * dt; if (slowT > 10) { tut = 1; tutCount = 0; sfx(S_RING); } }
-    else if (tut == 1 && tutCount > 0) { tut = 2; tutCount = 0; sfx(S_RING); } else if (tut == 2 && tutCount >= 4) { tut = 3; tutCount = 0; sfx(S_RING); } else if (tut == 3 && tutCount > 0) { tut = 4; slowT = 0; sfx(S_DONE); say("Alex", "So I can do that now. Good. Terrifying. Good."); say("Priya", "Alex? Is that you on the roof opposite? Get to the amber light and call me."); }
+    else if (tut == 1 && tutCount > 0) { tut = 2; tutCount = 0; sfx(S_RING); } else if (tut == 2 && tutCount >= 4) { tut = 3; tutCount = 0; sfx(S_RING); } else if (tut == 3 && tutCount > 0) { tut = 4; slowT = 0; sfx(S_DONE); note("Now launch yourself", pad.remote ? "Follow the amber light" : "Hold R2 and L2 on a roof, then let go. In the air, L2 pulls you forward"); toastT = 8; say("Alex", "So I can do that now. Good. Terrifying. Good."); say("Priya", "Alex? Is that you on the roof opposite? Get to the amber light and call me."); }
 }
 void Game::stepWorld(float dt) {
     bool frozen = cur >= 0 && story >= CH_LOOM && story < STORIES; for (Car& c : cars) { float dir = c.speed > 0 ? 1 : -1, want = frozen ? 0.f : fabsf(c.speed), x = c.t + dir * 6, m = fabsf(x / PITCH - roundf(x / PITCH)) * PITCH; bool red = fmodf(time + (c.axis ? 9 : 0), 18) > 8.2f, toward = (roundf(x / PITCH) * PITCH - x) * dir > 0; if (red && toward && m > 11 && m < 20) want = 0;
@@ -254,7 +254,7 @@ void Game::stepWorld(float dt) {
     for (Walker& w : walkers) { if (len(flat(w.pos - p.pos)) > 60) { // recycle around the player, on the kerb
             if (p.pos.y > 60) { continue; } float bx = floorf((p.pos.x + rng.f(-50, 50)) / PITCH) * PITCH, bz = floorf((p.pos.z + rng.f(-50, 50)) / PITCH) * PITCH, in = STREET / 2 + 2.8f, t = rng.f(in, PITCH - in); int e = rng.i(4); bool f = rng.i(2); if (fabsf(bx + 42) > HALF || fabsf(bz + 42) > HALF) continue; w.pos = e == 0 ? V3{bx+t,.18f,bz+in} : e == 1 ? V3{bx+t,.18f,bz+PITCH-in} : e == 2 ? V3{bx+in,.18f,bz+t} : V3{bx+PITCH-in,.18f,bz+t}; w.yaw = e < 2 ? (f ? PI/2 : -PI/2) : (f ? 0 : PI); }
         V3 n = w.pos + yawDir(w.yaw) * w.speed * dt; float in = STREET / 2 + 2.4f; auto off = [&](float v) { float q = v / PITCH; q = (q - floorf(q)) * PITCH; return q < in || q > PITCH - in; }; if (off(n.x) || off(n.z)) w.yaw = wrapPi(w.yaw + PI / 2); else w.pos = n;
-        if (len(w.pos - p.pos) < 45) { w.rig.phase += dt * 4.6f * w.speed; w.rig.pos = w.pos; w.rig.fwd = norm(mix3(w.rig.fwd, yawDir(w.yaw), damp(8, dt)), yawDir(w.yaw)); w.rig.update(dt, w.speed); } }
+        if (len(w.pos - p.pos) < 45) { w.rig.phase += dt * 2 * PI * w.speed / 1.45f; w.rig.pos = w.pos; w.rig.fwd = norm(mix3(w.rig.fwd, yawDir(w.yaw), damp(8, dt)), yawDir(w.yaw)); w.rig.update(dt, w.speed); } }
     for (Particle& q : parts) { q.life -= dt; q.v.y -= q.grav * dt; q.v *= 1 - 1.5f * dt; q.p += q.v * dt; } parts.erase(std::remove_if(parts.begin(), parts.end(), [](const Particle& q) { return q.life <= 0; }), parts.end());
 }
 void Game::frame(const Pad& in, float dt) {

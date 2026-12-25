@@ -8,6 +8,7 @@ struct Player {
     float stateT = 0, invuln = 0, coyote = 0, charge = 0, airT = 0, hardLand = 0, regen = 0; bool diving = false, released = true;
     V3 anchor, pivot; float rope = 0, ropeMax = 0, line = 0; int side = 1, chain = 0; bool lowArc = false;
     V3 wallN; float wallT = 0; V3 zipTo, zipFrom; float zipBoost = 0; bool zipPerch = false;
+    float sling = 0, turned = 0, peak = 0, chainT = 0, pullT = 0; int pulls = 2; bool autoEnd = false; // launch charge, turn since the last anchor, pause before the next swing
     int combo = 0; float comboT = 0; bool struck = false; int target = -1; float yankT = 0; V3 yankTo;
     float roll = 0; bool flipping = false; V3 dodgeDir;
 };
@@ -51,7 +52,7 @@ private:
     bool hit(bool Pad::*b) const { return pad.*b && !(prev.*b); } bool let(bool Pad::*b) const { return !(pad.*b) && prev.*b; }
     V3 wish() const;
     void stepPlayer(float dt); void collide(V3& pos, V3& vel, float r, float h, V3* wall, bool* ground); void playerInput(float dt); void posePlayer(float dt);
-    bool findAnchor(V3& a); void startSwing(); void endSwing(bool clean); void findZip(); void land(float speed);
+    bool findAnchor(V3& a); void startSwing(); void endSwing(bool clean); void reAnchor(); void launch(); void pull(); V3 openWay(V3 w, V3 h, float hs) const; void findZip(); void land(float speed);
     void attack(); void strike(Foe& f, float dmg, V3 push, bool heavy); void hurt(float dmg, V3 from); void yank(); int pickFoe(float range, float cosA);
     void stepFoes(float dt); void spawn(FoeKind k, V3 at); void squad(const char* s, V3 at); void useGadget(); void pop(V3 at, const char* w, V3 col, float size = 54); void openScene(const std::vector<Beat>& b, bool end); void stepScene(float dt); void drawScene(); void enterStage(); void stepRoam(float dt); void stepCombatFx(float dt); int gadgetsOpen() const { return level >= 5 ? 3 : level >= 3 ? 2 : 1; }
     int alive() const; void killFoe(Foe& f);

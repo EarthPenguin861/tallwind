@@ -14,6 +14,13 @@ static void arm(Pose& p, int s, float fwd, float out, float bend, float twist = 
 static void leg(Pose& p, int s, float fwd, float out, float bend, float foot = 0) {
     int j = s > 0 ? J_THIGH_L : J_THIGH_R; p.r[j] = {-fwd, 0, out * s}; p.r[j + 1] = {bend, 0, 0}; p.r[j + 2] = {foot, 0, 0};
 }
+static float cyc(const float* k, float ph) { // eight keys in degrees round a cycle, smoothly joined
+    float t = ph / (2 * PI); t = (t - floorf(t)) * 8; int i = int(t) & 7; float f = t - floorf(t), a = k[(i + 7) & 7], b = k[i], c = k[(i + 1) & 7], d = k[(i + 2) & 7];
+    return (b + .5f * f * (c - a + f * (2*a - 5*b + 4*c - d + f * (3*(b - c) + d - a)))) * (PI / 180);
+}
+//                                 contact, loaded, under, toe-off, tuck, fold, drive, reach
+static const float RUN_T[8] = {30, 20, 0, -21, -14, 18, 50, 46}, RUN_K[8] = {16, 36, 28, 14, 58, 104, 88, 32}, RUN_F[8] = {11, -15, -24, 20, 20, 12, 2, 4};
+static const float WALK_T[8] = {24, 14, 2, -12, -15, 6, 25, 29}, WALK_K[8] = {4, 14, 8, 10, 38, 58, 38, 8}, WALK_F[8] = {9, 0, -6, -2, 12, 6, 0, 4};
 Pose animPose(Anim a, float ph, float speed) {
     Pose p; float s = sinf(ph), c = cosf(ph);
     switch (a) {
@@ -25,14 +32,16 @@ Pose animPose(Anim a, float ph, float speed) {
         p.r[J_PELVIS].y = -.35f; p.r[J_SPINE].x = .2f; p.r[J_HEAD] = {-.15f, .3f, 0}; p.hip.y = -.09f + s * .012f;
         arm(p, 1, .95f, .15f, 1.75f); arm(p, -1, .7f, .2f, 1.9f); leg(p, 1, .55f, .12f, .7f, -.15f); leg(p, -1, -.25f, .16f, .55f, -.2f); break;
     case Anim::Walk: case Anim::Run: {
-        float k = a == Anim::Walk ? .45f : clampf(speed / 11, .55f, 1.15f);
-        p.r[J_SPINE] = {.12f + .2f * k * k, s * .12f, 0}; p.r[J_CHEST].y = -s * .3f * k; p.r[J_HEAD] = {-.2f * k, s * .15f * k, 0}; p.r[J_PELVIS].y = s * .16f * k;
-        p.hip.y = -.03f - .05f * k + fabsf(c) * .07f * k;
+        float run = a == Anim::Walk ? 0 : smooth(2.5f, 7, speed), fast = smooth(9, 16, speed), C = cosf(ph), low = 0;
         for (int q = 1; q >= -1; q -= 2) {
-            float t = s * q, u = c * q;                                       // thigh swing, shin lift while recovering
-            leg(p, q, .15f * k + t * .85f * k, .02f, .15f + std::max(0.f, u) * 1.75f * k, -.15f * t);
-            arm(p, q, -t * .95f * k, .14f, .5f + .95f * k);
-        } break; }
+            float f = ph + (q > 0 ? 0 : PI), th = mixf(cyc(WALK_T, f), cyc(RUN_T, f), run) * (1 + .20f * fast), kn = mixf(cyc(WALK_K, f), cyc(RUN_K, f), run) * (1 + .08f * fast), ft = mixf(cyc(WALK_F, f), cyc(RUN_F, f), run);
+            leg(p, q, th, .015f, kn, ft); low = std::max(low, .41f * cosf(th) + .41f * cosf(th - kn));
+            float sw = -cosf(f - .15f), A = mixf(.38f, .80f, run) + .22f * fast; // each arm works against the leg on its own side
+            arm(p, q, sw * A - .06f, mixf(.10f, .16f, run), mixf(.30f, 1.45f, run) + sw * .34f * run, -.18f * run * std::max(sw, 0.f));
+        }
+        float half = ph / PI; half -= floorf(half); float air = half > .74f ? sinf((half - .74f) / .26f * PI) * (.055f + .03f * fast) * run : 0; // both feet off the ground between strides
+        p.hip.y = low - .82f + air; float yaw = mixf(.07f, .13f, run) + .05f * fast; p.r[J_PELVIS] = {0, -C * yaw, sinf(ph) * .035f}; p.r[J_SPINE] = {mixf(.04f, .14f, run) + .10f * fast, C * yaw, -sinf(ph) * .03f}; p.r[J_CHEST] = {.05f * run, C * yaw * 1.9f, 0}; p.r[J_HEAD] = {-(mixf(.03f, .15f, run) + .10f * fast), -C * yaw * 1.9f, 0};
+        break; }
     case Anim::Fall:
         p.r[J_SPINE].x = .18f; p.r[J_HEAD].x = .1f;
         arm(p, 1, .25f, 1.25f + s * .08f, .45f); arm(p, -1, .1f, 1.15f - s * .08f, .5f); leg(p, 1, .75f, .14f, 1.1f, .3f); leg(p, -1, -.15f, .16f, .75f, .4f); break;
@@ -70,6 +79,7 @@ Pose animPose(Anim a, float ph, float speed) {
     case Anim::Aim: p.r[J_SPINE].x = .08f; p.r[J_PELVIS].y = .5f; p.r[J_HEAD].y = -.4f; arm(p, -1, 1.5f, -.35f, .05f); arm(p, 1, 1.3f, -.4f, .6f); leg(p, 1, -.25f, .12f, .25f); leg(p, -1, .35f, .1f, .35f); p.hip.y = -.05f; break;
     case Anim::Windup: p.r[J_SPINE] = {-.15f, 0, 0}; p.r[J_CHEST].y = .75f; arm(p, -1, -.7f, .7f, 1.7f); arm(p, 1, .9f, .2f, 1.4f); leg(p, 1, .5f, .1f, .6f); leg(p, -1, -.4f, .15f, .5f); p.hip.y = -.1f; break;
     case Anim::Slam: { float k = smooth(.0f, .5f, ph); arm(p, 1, 2.9f, .2f, .3f + .3f * k); arm(p, -1, 2.9f, .2f, .3f + .3f * k); p.r[J_SPINE].x = -.4f * k; leg(p, 1, .3f, .2f, .5f); leg(p, -1, -.2f, .2f, .4f); p.hip.y = -.08f; break; }
+    case Anim::Brace: p.hip.y = -.26f; p.r[J_SPINE].x = -.16f; p.r[J_CHEST].x = -.10f; p.r[J_HEAD].x = .12f; arm(p, 1, 1.5f, .30f, .12f); arm(p, -1, 1.5f, .30f, .12f); leg(p, 1, 1.15f, .16f, 1.05f, -.05f); leg(p, -1, .18f, .16f, 1.05f, .1f); break;
     case Anim::Yank: { float k = smooth(.1f, .5f, ph); p.r[J_CHEST].y = mixf(.4f, -.7f, k); p.r[J_SPINE].x = mixf(.2f, -.2f, k); arm(p, 1, mixf(1.6f, .3f, k), .1f, mixf(.05f, 1.8f, k)); arm(p, -1, mixf(1.3f, -.4f, k), .1f, mixf(.4f, 1.7f, k)); leg(p, 1, .6f, .1f, .7f); leg(p, -1, -.5f, .1f, .4f); p.hip.y = -.14f; break; }
     }
     return p;
