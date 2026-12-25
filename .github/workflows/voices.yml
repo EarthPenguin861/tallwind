@@ -1,0 +1,21 @@
+name: Voices
+on: { workflow_dispatch: { inputs: { stage: { description: "audition or lines", default: audition }, only: { description: "parts to do, empty for all", default: "" } } } }
+permissions: { contents: read }
+jobs:
+  audition:
+    if: inputs.stage == 'audition'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, max-parallel: 8, matrix: { parts: [alex, priya dez, sam junie park, voss weaver, gadfly glitch, hale ilse nia, sentry sentry2 man, woman gran] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          sudo apt-get install -y -q sox > /dev/null
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q qwen-tts faster-whisper soundfile
+      - run: cd voice && python audition.py out ${{ matrix.parts }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "audition-${{ strategy.job-index }}", path: voice/out, retention-days: 14 }
