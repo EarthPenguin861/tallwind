@@ -235,7 +235,8 @@ void City::build() {
     v0 = verts.size(); begin(); streetDoors(); end(v0);
 }
 void City::streetDoors() { // for every place, the best building front nearby: solid behind, open pavement ahead, a road beyond
-    static const V3 paint[] = {{.20f,.34f,.30f},{.34f,.37f,.40f},{.46f,.22f,.17f},{.62f,.58f,.48f},{.24f,.30f,.44f},{.16f,.17f,.20f},{.52f,.53f,.52f},{.36f,.28f,.20f},{.14f,.13f,.15f},{.30f,.31f,.33f}};
+    static const V3 paint[] = {{.20f,.34f,.30f},{.34f,.37f,.40f},{.46f,.22f,.17f},{.62f,.58f,.48f},{.24f,.30f,.44f},{.16f,.17f,.20f},{.52f,.53f,.52f},{.36f,.28f,.20f},{.14f,.13f,.15f},{.30f,.31f,.33f},
+        {.30f,.24f,.34f},{.38f,.20f,.18f},{.12f,.12f,.14f},{.22f,.34f,.38f},{.40f,.41f,.42f},{.48f,.34f,.16f},{.70f,.68f,.62f},{.26f,.36f,.44f}};
     for (int k = 0; k < PLACE_N; k++) {
         V2 q = PLACES[k].near; float bd = 1e9f; Door best{{q.x, .18f, q.y}, {0,0,1}}; for (const Lot& l : lots) for (int s = 0; s < 4; s++) {
             if (l.top != (k == PL_OFFICE)) continue; V3 o = yawDir(s * PI / 2), c{(l.lo.x + l.hi.x) / 2, .18f, (l.lo.z + l.hi.z) / 2}, f = c + V3{o.x * (l.hi.x - l.lo.x) / 2, 0, o.z * (l.hi.z - l.lo.z) / 2}, a = f + o * 1.5f; float d = hypotf(f.x - q.x, f.z - q.y); if (d >= bd) continue;

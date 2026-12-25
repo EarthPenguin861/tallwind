@@ -289,6 +289,7 @@ void Game::posePlayer(float dt) {
 void Game::camera(float dt) {
     float s = len(p.vel), hs = len(flat(p.vel)); bool air = p.move != Move::Ground && p.move != Move::Attack && p.move != Move::Dodge && p.move != Move::Hurt; float rx = pad.rx, ry = pad.ry * (invertY ? -1 : 1);
     if (fabsf(rx) + fabsf(ry) > .12f) { camIdle = 0; camYaw = wrapPi(camYaw - rx * fabsf(rx) * 3.4f * sens * dt); camPitch = clampf(camPitch - ry * fabsf(ry) * 2.3f * sens * dt, -1.05f, 1.25f); } else camIdle += dt;
+    if (p.move == Move::Wall && (pad.remote || (camIdle > .8f && p.vel.y > 4)) && fabsf(p.vel.y) > hs) { float d = wrapPi(yawOf(-p.wallN) - camYaw); camYaw = wrapPi(camYaw + d * damp(pad.remote ? 4.f : 1.6f, dt)); } // face the building being climbed
     if ((camIdle > .8f || pad.remote) && hs > 5) { // settle behind the direction of travel
         float d = wrapPi(yawOf(flat(p.vel)) - camYaw), rate = (air ? 1.9f : .9f) * (pad.remote ? 1.5f : 1); if (fabsf(d) < 2.5f) camYaw = wrapPi(camYaw + d * damp(rate, dt));
         float want = p.move == Move::Wall ? -.35f : p.diving ? .75f : air ? clampf(.10f - p.vel.y * .009f, -.12f, .5f) : .14f; camPitch += (want - camPitch) * damp(1.5f, dt); }

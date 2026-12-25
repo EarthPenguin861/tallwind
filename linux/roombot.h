@@ -18,8 +18,9 @@ static V3 wayTo(V3 to, float reach) { // direction to walk, zero when there
 }
 static void walk(Pad& q, V3 w, float k = 1) { q.lx = dot(w, yawRight(game.camYaw)) * k; q.ly = dot(w, yawDir(game.camYaw)) * k; }
 static bool roomScreens(Pad& q, int f) { // look, code and question screens
-    static int wrongs = 0; if (game.screen != Screen::Look && game.screen != Screen::Code && game.screen != Screen::Ask) { return false; } q = Pad(); if (game.lookT < .5f) return true;
+    static int wrongs = 0; if (game.screen != Screen::Look && game.screen != Screen::Code && game.screen != Screen::Ask && game.screen != Screen::Choose) { return false; } q = Pad(); if (game.lookT < .5f) return true;
     if (game.screen == Screen::Look) { if (!game.turnedIt) q.rx = 1; else q.a = game.lookT > 1.2f && f % 12 < 4; }
+    else if (game.screen == Screen::Choose) { static const int pick = getenv("TW_PICK") ? atoi(getenv("TW_PICK")) : 0; const int n = CHOICES[int(game.stageNow()->a)].opt[2] ? 3 : 2; if (game.lookT < 1.1f) return true; if (!game.askRight && game.askPick != pick % n) q.down = f % 12 < 4; else q.a = f % 24 < 4; } // TW_PICK: which option it takes, 0 to 2
     else if (game.screen == Screen::Ask) { int want = game.askBad || wrongs % 2 ? PLACES[game.inRoom].q.right : (PLACES[game.inRoom].q.right + 1) % 3; if (game.askRight) q.a = f % 12 < 4; else if (game.askPick != want) q.down = f % 12 < 4; else if (f % 24 < 4) { q.a = true; } if (game.askBad) wrongs = 1; if (game.askRight) wrongs = 0; }
     else { const char* c = PLACES[game.inRoom].lock.code; int i = game.codeAt; if (game.codeTry[i] != c[i] - '0') q.up = f % 8 < 3; else if (i < 3) q.right = f % 8 < 3; else q.a = f % 12 < 4; if (game.codeTry[i] == c[i] - '0' && i == 3) for (int j = 0; j < 3; j++) if (game.codeTry[j] != c[j] - '0') { q.a = false; q.left = f % 8 < 3; } } return true;
 }

@@ -1,9 +1,10 @@
 // The insides of buildings: solid rooms high above the city, reached through street doors, and the things to find in them.
 #pragma once
 #include "city.h"
-enum Place { PL_FLAT, PL_DEPOT, PL_CANAL, PL_LAUNDRY, PL_SAM, PL_DEN, PL_LAB, PL_RECORDS, PL_WORKSHOP, PL_OFFICE, PLACE_N };
+enum Place { PL_FLAT, PL_DEPOT, PL_CANAL, PL_LAUNDRY, PL_SAM, PL_DEN, PL_LAB, PL_RECORDS, PL_WORKSHOP, PL_OFFICE,
+    PL_LETTINGS, PL_COLLEGE, PL_CLUB, PL_TRAM, PL_HOLDING, PL_LOCKUP, PL_LIGHT, PL_COLD, PLACE_N };   // new ones go last: saves count on the order
 enum RMat { R_PAINT, R_PLANK, R_TILE, R_CLOTH, R_SMOOTH, R_METAL, R_PAPER, R_GLOW, R_VIEW, R_STONE, R_SCREEN, R_STRIPE, R_BRICK, R_WOOD, R_PHOTO, R_GLASS };
-enum Thing { T_PAPER, T_FOLDER, T_BOOK, T_PHOTO, T_PHONE, T_BAG, T_CARD, T_MUG, T_PLATE, T_JACKET, T_MOTOR, T_DRUM, T_VALVE, T_DRIVE, T_RECORDER, T_PARCEL, T_KEY, T_JAR, T_NIGHTLIGHT, T_MODEL, T_PLAQUE, T_GLOVES, T_COAT, T_DRAWING, T_SUN, T_UNIFORM, T_LUNCH, T_WHEEL, T_LABPIC, T_ALEXPIC, T_LOCK, T_STRAP, T_NOODLES, THING_N };
+enum Thing { T_PAPER, T_FOLDER, T_BOOK, T_PHOTO, T_PHONE, T_BAG, T_CARD, T_MUG, T_PLATE, T_JACKET, T_MOTOR, T_DRUM, T_VALVE, T_DRIVE, T_RECORDER, T_PARCEL, T_KEY, T_JAR, T_NIGHTLIGHT, T_MODEL, T_PLAQUE, T_GLOVES, T_COAT, T_DRAWING, T_SUN, T_UNIFORM, T_LUNCH, T_WHEEL, T_LABPIC, T_ALEXPIC, T_LOCK, T_STRAP, T_NOODLES, T_BIRD, T_TICKETS, T_SPEAKER, T_SISTER, T_TOGETHER, T_HELMET, T_LOOMTOY, T_MEMORIAL, THING_N };
 struct RVtx { V3 p; uint32_t n, c, l; V2 uv; uint8_t mat, seed, pad[2]; };   // l: baked lamp light, square root of a quarter
 struct Lamp { V3 p, col, n; };                                             // n: facing, zero when it shines all round
 struct Range { int first = 0, count = 0; };
@@ -32,4 +33,4 @@ struct Plan {
     void box(V3 lo, V3 hi, V3 col, int mat, float bevel = 0); void cyl(V3 base, float r0, float r1, float h, int sides, V3 col, int mat, bool caps = true); void rod(V3 a, V3 b, float r, V3 col, int mat);
     void hard(V3 lo, V3 hi);                                                // blocks people, from the floor to chest height at least
 };
-void planRooms(Rooms& R); void planThings(Rooms& R);
+void planRooms(Rooms& R); void planMore(Rooms& R); void planThings(Rooms& R);

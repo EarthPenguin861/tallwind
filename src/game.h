@@ -23,7 +23,7 @@ struct Car { int axis, lane; float t, speed, cur; V3 col; float kind; };
 struct Walker { V3 pos; float yaw, speed, phase; int edge; Palette pal; Rig rig; };
 enum ActKind { A_STORY, A_DELIVERY, A_RUN, A_POST };
 struct Activity { ActKind kind; V3 at; std::string name; int best = 0; bool done = false; int data = 0; };
-enum class Screen { Title, Play, Pause, Map, Settings, Controls, Scene, Bench, Credits, Look, Ask, Code, Notes };
+enum class Screen { Title, Play, Pause, Map, Settings, Controls, Scene, Bench, Credits, Look, Ask, Code, Notes, Choose };
 enum Use { U_NONE, U_DOOR, U_FIND, U_LOCK };
 struct Game {
     Player p; std::vector<Foe> foes; std::vector<Particle> parts; std::vector<Shot> shots; std::vector<Car> cars; std::vector<Walker> walkers; std::vector<Activity> acts;
@@ -32,7 +32,7 @@ struct Game {
     int story = 0, xp = 0, level = 1; std::vector<uint8_t> kites; std::vector<V3> kitePos; int kitesGot = 0;
     int cur = -1, stage = 0, wave = 0; float timer = 0, limit = 0; std::vector<V3> path; int pathAt = 0; V3 goal; bool hasGoal = false; std::string objective; float slowT = 0;
     std::vector<Puck> pucks; int gadget = 0; float charge[G_COUNT] = {3, 2, 2}; int hits = 0, bestHits = 0; float hitT = 0, xHold = 0; bool launching = false;
-    const std::vector<Beat>* scene = nullptr; int beat = 0; float beatT = 0; bool sceneEnd = false; V3 sceneAt; Rig guest, tv; int guestWho = 0, onAir = 0; int stageAt = 0;
+    const std::vector<Beat>* scene = nullptr; int beat = 0; float beatT = 0; bool sceneEnd = false; V3 sceneAt; Rig guest, tv; int guestWho = 0, onAir = 0; int stageAt = 0; std::vector<Beat> heard; int picks[CHOICE_N] = {}; bool chose = false; bool picked(int code) const { return code == 0 || picks[code / 10] == code % 10; }   // what the player decided, 0 while undecided
     std::vector<V3> vents; std::vector<uint8_t> cards; bool trouble = false; V3 troubleAt; float troubleT = 25; std::string troubleName; int troubles = 0;
     V3 courierPos; float courierT = 0; bool courierOn = false;
     int up[3] = {}, points = 0, track = 0; bool has(int t, int tier) const { return up[t] >= tier; } int gadgetCap(int i) const { return (i ? 2 : 3) + has(2, 2); } float healthCap() const { return 100.f + (level - 1) * 10 + (has(2, 1) ? 40 : 0); }

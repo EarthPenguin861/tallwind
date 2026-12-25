@@ -150,7 +150,7 @@ void Renderer::drawBodies(GLuint p, bool depth, bool main) {
 void Renderer::drawCars(GLuint) { if (insts.empty()) return; glBindVertexArray(instVao); glDrawArraysInstanced(GL_TRIANGLES, 0, carN, GLsizei(insts.size())); drawCalls++; }
 void Renderer::drawRoom(bool depth) {
     Room& k = rooms.r[room]; GLuint p = depth ? pRoomD : pRoom; const M4 id; GLint um_ = loc(p, "uM"), us = loc(p, "uSelf"), uo = loc(p, "uO"), ug = loc(p, "uGlow"); auto part = [&](const Range& r) { if (r.count) { glDrawElements(GL_TRIANGLES, r.count, GL_UNSIGNED_INT, (void*)(size_t(r.first) * 4)); drawCalls++; } };
-    if (!depth && !things.empty()) { glBindVertexArray(thingVao); glUniform3f(uo, 0, 0, 0); for (const ThingDraw& t : things) { glUniformMatrix4fv(um_, 1, GL_FALSE, t.at.m); glUniform4f(us, t.light.x, t.light.y, t.light.z, 1); glUniform1f(ug, t.glow); part(rooms.thing[t.kind]); } }
+    if (!depth && !things.empty()) { glBindVertexArray(thingVao); glUniform3f(uo, 0, 0, 0); for (const ThingDraw& t : things) { glUniformMatrix4fv(um_, 1, GL_FALSE, t.at.m); glUniform4f(us, t.light.x, t.light.y, t.light.z, 1); glUniform1f(ug, std::max(0.f, t.glow)); if (t.glow < 0) glUniform1f(loc(pRoom, "uSunny"), 0); part(rooms.thing[t.kind]); } }
     glBindVertexArray(roomVao[room]); if (!depth) { glUniform3f(uo, k.o.x, k.o.y, k.o.z); glUniform4f(us, 0, 0, 0, 0); glUniform1f(ug, 0); } if (k.slide < 1) { M4 m = translate(k.leafSlide * smooth(0, 1, k.slide)); glUniformMatrix4fv(um_, 1, GL_FALSE, m.m); part(k.leaf); }
     glUniformMatrix4fv(um_, 1, GL_FALSE, id.m); part(k.solid); if (!depth) part(k.pane);
 }
