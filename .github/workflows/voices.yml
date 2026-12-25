@@ -19,3 +19,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "audition-${{ strategy.job-index }}", path: voice/out, retention-days: 14 }
+  lines:
+    if: inputs.stage == 'lines'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          sudo apt-get install -y -q sox > /dev/null
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q qwen-tts faster-whisper soundfile
+      - run: cd voice && python record.py out ${{ matrix.shard }} 10
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "lines-${{ matrix.shard }}", path: voice/out, retention-days: 14 }
