@@ -6,7 +6,7 @@ enum StageKind { ST_GO, ST_FIGHT, ST_RINGS, ST_CHASE, ST_STREET, ST_TOWER, ST_BO
     ST_LATE,    // a rescue he cannot reach in time
     ST_SCAN,    // three clues, then the event is played back
     ST_TRAIL,   // follow a black filament from roof to roof
-    ST_SCENE,   // comic panels in the middle of a chapter
+    ST_SCENE,   // a short scene in the middle of a chapter
     ST_FALL };  // the drop from the tower with no power
 struct Beat { Cast who; const char* text; int shot; bool radio = false; };          // shot 0 wide, 1 on the speaker, 2 low angle
 // foes: g sentry, r gunner, s shield, d drone, b brute, n Loom anchor; bosses: G Gadfly, X Glitch's walker, W the Weaver

@@ -12,9 +12,8 @@ void City::solid(V3 lo, V3 hi, bool anchor) {
 }
 void City::quad(V3 a, V3 b, V3 c, V3 d, V3 n, V3 col, V2 uv, int mat, int seed) {
     uint32_t i = uint32_t(verts.size()); uint32_t N = snorm(n), C = rgba(col);
-    // Edge coordinates run 0..1 across the face; the shader inks a line wherever they reach an end.
-    bool ink = mat != M_STREET && mat != M_GRASS, side = ink && !round;
-    auto v = [&](V3 p, V2 t, int ex, int ey) { verts.push_back({p, N, C, t, uint8_t(mat), uint8_t(seed), uint8_t(side ? ex : 128), uint8_t(ink ? ey : 128)}); };
+    bool side = false;
+    auto v = [&](V3 p, V2 t, int ex, int ey) { verts.push_back({p, N, C, t, uint8_t(mat), uint8_t(seed), uint8_t(fine), 0}); (void)ex; (void)ey; (void)side; };
     v(a, {0, 0}, 0, 0); v(b, {uv.x, 0}, 255, 0); v(c, {uv.x, uv.y}, 255, 255); v(d, {0, uv.y}, 0, 255);
     for (uint32_t k : {0u, 1u, 2u, 0u, 2u, 3u}) idx.push_back(i + k);
 }
@@ -41,22 +40,23 @@ void City::tube(V3 b, float r0, float r1, float h, int sides, V3 col, int mat) {
     }
     round = false;
 }
-void City::blob(V3 c, float r, float squash, V3 col, Rng& g) { // tree crown
-    const int S = 7, R = 4; uint32_t base = uint32_t(verts.size());
+void City::blob(V3 c, float r, float squash, V3 col, Rng&) { // tree crown: overlapping masses of leaves under one skin
+    const int S = 11, R = 7, N = 7; Rng g{uint32_t(fabsf(c.x * 91.7f + c.z * 57.3f) * 16) + 4099}; for (int i = 0; i < 6; i++) g.next(); V3 lobe[N]; float lr[N];
+    for (int i = 0; i < N; i++) { float a = i * 2.4f + g.f(0, .9f), q = i ? g.f(.40f, .60f) : .06f; lobe[i] = {sinf(a) * q, i ? g.f(-.32f, .52f) : .10f, cosf(a) * q}; lr[i] = i ? g.f(.40f, .58f) : .66f; }
+    uint32_t base = uint32_t(verts.size());
     for (int j = 0; j <= R; j++) for (int i = 0; i <= S; i++) {
-        float t = j * PI / R, a = i * 2 * PI / S; V3 n{sinf(t) * sinf(a), cosf(t), sinf(t) * cosf(a)};
-        float k = r * (.86f + .28f * fabsf(sinf(i % S * 12.9f + j * 78.2f + c.x)));
-        verts.push_back({c + V3{n.x * k, n.y * k * squash, n.z * k}, snorm(n), rgba(col * (.75f + .35f * (n.y * .5f + .5f))), {0, 0}, M_LEAF, 0, 128, 128});
+        float t = j * PI / R, a = (i % S) * 2 * PI / S + (j & 1) * .28f, best = .2f; V3 n{sinf(t) * sinf(a), cosf(t), sinf(t) * cosf(a)}, m = n;
+        for (int k = 0; k < N; k++) { float b = dot(n, lobe[k]), q = lr[k] * lr[k] - dot(lobe[k], lobe[k]) + b * b; if (q > 0 && b + sqrtf(q) > best) { best = b + sqrtf(q); m = norm(n * best - lobe[k]); } }
+        float open = sat((best - .55f) / .45f); verts.push_back({c + V3{n.x, n.y * squash, n.z} * (best * r), snorm(m), rgba(col * ((.62f + .38f * open) * (.72f + .28f * (n.y * .5f + .5f)))), {0, 0}, M_LEAF, 0, 0, 0});
     }
     for (int j = 0; j < R; j++) for (int i = 0; i < S; i++) {
         uint32_t a = base + j * (S + 1) + i, b = a + S + 1;
-        for (uint32_t k : {a, b, b + 1, a, b + 1, a + 1}) idx.push_back(k);
+        if (j) { for (uint32_t k : {a, b, a + 1}) idx.push_back(k); } if (j < R - 1) for (uint32_t k : {a + 1, b, b + 1}) idx.push_back(k);
     }
-    (void)g;
 }
 void City::roofKit(V3 l, V3 h, Rng& g) {
     float w = h.x - l.x, d = h.z - l.z, y = h.y;
-    V3 trim{.86f, .80f, .70f};
+    V3 trim{.68f, .65f, .59f};
     // Parapet: visual only, so running off an edge never catches a foot.
     float t = .35f, ph = .5f;
     box({l.x, y, l.z}, {h.x, y + ph, l.z + t}, trim, M_FLAT, 0, trim);
@@ -64,14 +64,20 @@ void City::roofKit(V3 l, V3 h, Rng& g) {
     box({l.x, y, l.z + t}, {l.x + t, y + ph, h.z - t}, trim, M_FLAT, 0, trim);
     box({h.x - t, y, l.z + t}, {h.x, y + ph, h.z - t}, trim, M_FLAT, 0, trim);
     if (w < 11 || d < 11) return;
+    { // small fittings along the parapet: a duct, extractor cowls, a run of pipe
+        fine = true; Rng q{uint32_t(fabsf(l.x * 13.7f + l.z * 71.3f) * 16) + 771}; for (int i = 0; i < 6; i++) q.next(); V3 zinc{.60f,.62f,.62f}, dark{.34f,.35f,.36f};
+        float a = l.x + q.f(1.2f, 3), e = std::min(h.x - 1.2f, a + q.f(4, 9)), zz = q.i(2) ? l.z + 1.0f : h.z - 1.0f; box({a, y + .12f, zz - .28f}, {e, y + .62f, zz + .28f}, zinc, M_FLAT, 0, zinc); box({a - .1f, y, zz - .36f}, {a + .5f, y + .95f, zz + .36f}, zinc, M_FLAT, 0, zinc);
+        for (int i = 0; i < 3; i++) { V3 c{q.i(2) ? l.x + 1.1f : h.x - 1.1f, y, q.f(l.z + 2, h.z - 2)}; tube(c, .15f, .15f, .55f, 6, zinc, M_FLAT); tube(c + V3{0,.5f,0}, .30f, .16f, .22f, 6, dark, M_FLAT); }
+        float px = q.i(2) ? l.x + .55f : h.x - .55f; box({px - .07f, y + .10f, l.z + 1.4f}, {px + .07f, y + .24f, h.z - 1.4f}, dark, M_FLAT, 0, dark); fine = false;
+    }
     int n = 1 + g.i(3);
     for (int i = 0; i < n; i++) {
         V3 c{g.f(l.x + 4, h.x - 4), y, g.f(l.z + 4, h.z - 4)};
         float k = g.f();
         if (k < .3f && w > 14) { // cistern on legs
             for (int q = 0; q < 4; q++) { V3 o{q & 1 ? 1.1f : -1.1f, 0, q & 2 ? 1.1f : -1.1f}; box(c + o - V3{.1f,0,.1f}, c + o + V3{.1f,2.6f,.1f}, {.25f,.24f,.24f}, M_FLAT, 0, trim); }
-            tube(c + V3{0,2.5f,0}, 1.8f, 1.8f, 3, 10, {.80f,.45f,.28f}, M_FLAT);
-            tube(c + V3{0,5.5f,0}, 2.f, .1f, 1.1f, 10, {.30f,.40f,.55f}, M_FLAT);
+            tube(c + V3{0,2.5f,0}, 1.8f, 1.8f, 3, 10, {.56f,.43f,.33f}, M_FLAT);
+            tube(c + V3{0,5.5f,0}, 2.f, .1f, 1.1f, 10, {.36f,.35f,.34f}, M_FLAT); for (int k = 0; k < 3; k++) tube(c + V3{0,2.75f + k * 1.15f,0}, 1.84f, 1.84f, .09f, 10, {.30f,.29f,.28f}, M_FLAT);
             solid(c - V3{1.6f,0,1.6f}, c + V3{1.6f,5.8f,1.6f}, true);
         } else if (k < .72f) { // plant room / air handler
             V3 s{g.f(1.2f, 2.6f), g.f(1.4f, 3), g.f(1.2f, 2.6f)};
@@ -79,14 +85,14 @@ void City::roofKit(V3 l, V3 h, Rng& g) {
             solid(c - V3{s.x,0,s.z}, c + s, true);
         } else { // antenna
             float a = g.f(6, 13);
-            tube(c, .14f, .05f, a, 5, {.75f,.32f,.22f}, M_FLAT);
+            tube(c, .12f, .04f, a, 5, {.52f,.50f,.48f}, M_FLAT);
             box(c + V3{-.9f, a * .6f, -.05f}, c + V3{.9f, a * .6f + .1f, .05f}, trim, M_FLAT, 0, trim);
         }
     }
 }
 void City::building(float x0, float z0, float x1, float z1, float h, Rng& g) {
-    static const V3 warm[] = {{.90f,.42f,.32f}, {.98f,.76f,.42f}, {.95f,.89f,.76f}, {.74f,.32f,.36f}, {.99f,.83f,.62f}, {.52f,.76f,.68f}, {.95f,.60f,.44f}};
-    static const V3 cool[] = {{.40f,.66f,.74f}, {.36f,.50f,.70f}, {.55f,.72f,.70f}, {.50f,.48f,.70f}};
+    static const V3 warm[] = {{.58f,.37f,.31f}, {.71f,.65f,.55f}, {.75f,.72f,.66f}, {.48f,.34f,.30f}, {.68f,.60f,.50f}, {.58f,.59f,.58f}, {.61f,.46f,.38f}};
+    static const V3 cool[] = {{.50f,.55f,.58f}, {.37f,.40f,.43f}, {.50f,.48f,.44f}, {.33f,.37f,.41f}};
     int mat = h > 85 ? (g.f() < .55f ? M_GLASS : M_RIBBON) : h > 45 ? (g.f() < .3f ? M_RIBBON : M_PUNCHED) : (g.f() < .55f ? M_BRICK : M_PUNCHED);
     V3 col = mat == M_GLASS ? cool[g.i(4)] : warm[g.i(7)];
     col = col * g.f(.88f, 1.08f);
@@ -97,7 +103,7 @@ void City::building(float x0, float z0, float x1, float z1, float h, Rng& g) {
     for (int t = 0; t < tiers; t++) {
         float top = t == tiers - 1 ? h : roundf(h * (tiers == 2 ? .62f : t ? .8f : .48f) / 3.7f) * 3.7f;
         hi.y = top + .18f;
-        V3 roof = V3{.66f,.62f,.62f} * g.f(.8f, 1.15f);
+        V3 roof = V3{.57f,.56f,.54f} * g.f(.8f, 1.15f);
         box(lo, hi, col, mat, seed, roof);
         solid(lo, hi, true);
         if (t == 0 && h < 60 && mat != M_GLASS) { // cornice
@@ -119,8 +125,8 @@ void City::build() {
     auto end = [&](size_t v0) {
         Chunk& c = chunks.back(); c.count = int(idx.size()) - c.first; c.lo = {1e9f,1e9f,1e9f}; c.hi = {-1e9f,-1e9f,-1e9f};
         auto wall = [&](uint32_t i) { return verts[i].mat >= M_GLASS && verts[i].mat <= M_RIBBON; };  // two shaders, two ranges
-        std::vector<uint32_t> a, b; for (size_t i = size_t(c.first); i < idx.size(); i += 3) { auto& o = wall(idx[i]) ? a : b; o.insert(o.end(), {idx[i], idx[i + 1], idx[i + 2]}); }
-        c.walls = int(a.size()); a.insert(a.end(), b.begin(), b.end()); std::copy(a.begin(), a.end(), idx.begin() + c.first);
+        std::vector<uint32_t> a, b, s; for (size_t i = size_t(c.first); i < idx.size(); i += 3) { auto& o = wall(idx[i]) ? a : verts[idx[i]].ex ? s : b; o.insert(o.end(), {idx[i], idx[i + 1], idx[i + 2]}); }
+        c.walls = int(a.size()); c.fine = int(s.size()); a.insert(a.end(), b.begin(), b.end()); a.insert(a.end(), s.begin(), s.end()); std::copy(a.begin(), a.end(), idx.begin() + c.first);
         for (size_t i = v0; i < verts.size(); i++) { V3 p = verts[i].p; c.lo = {std::min(c.lo.x,p.x),std::min(c.lo.y,p.y),std::min(c.lo.z,p.z)}; c.hi = {std::max(c.hi.x,p.x),std::max(c.hi.y,p.y),std::max(c.hi.z,p.z)}; }
     };
     // Streets, split so the shading interpolates well.
@@ -150,7 +156,7 @@ void City::build() {
         auto height = [&] { float k = std::max(core, second * .6f); return 20 + g.f(0, 26) + k * g.f(38, 135); };
         auto tree = [&](float x, float z, float k) {
             float h = g.f(2.6f, 3.8f) * k; tube({x,.18f,z}, .2f * k, .13f * k, h + .6f, 5, {.32f,.24f,.18f}, M_FLAT);
-            V3 leaf = mix3({.26f,.62f,.36f}, {.72f,.74f,.24f}, g.f());
+            V3 leaf = mix3({.31f,.43f,.21f}, {.47f,.50f,.24f}, g.f());
             blob({x, h + 1.7f * k, z}, 1.9f * k, .9f, leaf, g);
         };
         if (park) {
@@ -160,19 +166,19 @@ void City::build() {
             for (int q = 0; q < 4; q++) { V3 p{cx + (q&1 ? 5.2f : -5.2f), 1, cz + (q&2 ? 5.2f : -5.2f)}; box(p-V3{.2f,0,.2f}, p+V3{.2f,5,.2f}, {.85f,.8f,.72f}, M_FLAT, 0, {}); solid(p-V3{.2f,0,.2f}, p+V3{.2f,5,.2f}, false); }
             box({cx-7,6,cz-7}, {cx+7,6.6f,cz+7}, {.32f,.45f,.43f}, M_FLAT, 0, {.32f,.45f,.43f}, true); solid({cx-7,6,cz-7}, {cx+7,6.6f,cz+7}, true);
         } else if (clock) { // clock tower on its own square
-            V3 c{.98f,.80f,.56f}, t{.90f,.36f,.30f}; box({cx-7,.18f,cz-7}, {cx+7,70,cz+7}, c, M_BRICK, 40, c); solid({cx-7,0,cz-7}, {cx+7,70,cz+7}, true); box({cx-8.2f,70,cz-8.2f}, {cx+8.2f,84,cz+8.2f}, t, M_FLAT, 0, t, true); solid({cx-8.2f,70,cz-8.2f}, {cx+8.2f,84,cz+8.2f}, true);
-            for (int q = 0; q < 4; q++) { V3 o = yawDir(q * PI / 2), r = yawRight(q * PI / 2), m = V3{cx,77,cz} + o * 8.25f; round = true; for (int k = 0; k < 24; k++) { float a = k*2*PI/24, b = (k+1)*2*PI/24; V3 A = m + r*(sinf(a)*5.4f) + V3{0,cosf(a)*5.4f,0}, B = m + r*(sinf(b)*5.4f) + V3{0,cosf(b)*5.4f,0}; quad(m, A, B, m, o, {1,.97f,.88f}, {1,1}, M_GLOW, 0); } round = false;
-                auto hand = [&](float a, float l, float w) { V3 u = r*sinf(a) + V3{0,cosf(a),0}, s = r*cosf(a) - V3{0,sinf(a),0}, z = m + o*.06f; quad(z - s*w, z + s*w, z + s*w + u*l, z - s*w + u*l, o, {.16f,.10f,.24f}, {1,1}, M_FLAT, 0); }; hand(.8f + q*.07f, 3.f, .35f); hand(2.9f + q*.13f, 4.6f, .22f); }
+            V3 c{.62f,.45f,.37f}, t{.71f,.66f,.57f}, iron{.17f,.17f,.18f}; box({cx-7,.18f,cz-7}, {cx+7,70,cz+7}, c, M_BRICK, 40, c); solid({cx-7,0,cz-7}, {cx+7,70,cz+7}, true); box({cx-8.2f,70,cz-8.2f}, {cx+8.2f,84,cz+8.2f}, t, M_FLAT, 0, t, true); solid({cx-8.2f,70,cz-8.2f}, {cx+8.2f,84,cz+8.2f}, true);
+            for (int q = 0; q < 4; q++) { V3 o = yawDir(q * PI / 2), r = yawRight(q * PI / 2), m = V3{cx,77,cz} + o * 8.25f; round = true; for (int k = 0; k < 24; k++) { float a = k*2*PI/24, b = (k+1)*2*PI/24; V3 A = m + r*(sinf(a)*5.4f) + V3{0,cosf(a)*5.4f,0}, B = m + r*(sinf(b)*5.4f) + V3{0,cosf(b)*5.4f,0}; quad(m, A, B, m, o, {.80f,.78f,.71f}, {1,1}, M_GLOW, 0); V3 z = m + o * .05f; quad(z + (A - m), z + (A - m) * 1.10f, z + (B - m) * 1.10f, z + (B - m), o, iron, {1,1}, M_FLAT, 0); if (k % 2 == 0) { V3 u = norm(A - m), s = cross(o, u) * (k % 6 ? .13f : .24f); quad(z + u*4.2f + s, z + u*4.2f - s, z + u*5.1f - s, z + u*5.1f + s, o, iron, {1,1}, M_FLAT, 0); } } round = false;
+                auto hand = [&](float a, float l, float w) { V3 u = r*sinf(a) + V3{0,cosf(a),0}, s = r*cosf(a) - V3{0,sinf(a),0}, z = m + o*.06f; quad(z + s*w, z - s*w, z - s*w*.5f + u*l, z + s*w*.5f + u*l, o, iron, {1,1}, M_FLAT, 0); }; hand(.8f + q*.07f, 3.f, .35f); hand(2.9f + q*.13f, 4.6f, .22f); }
             box({cx-5,84,cz-5}, {cx+5,85.2f,cz+5}, c, M_FLAT, 0, c); solid({cx-5,84,cz-5}, {cx+5,85.2f,cz+5}, true); lots.push_back({{cx-8,0,cz-8}, {cx+8,84,cz+8}, true}); landmarks.push_back({cx, 85.2f, cz});
         } else if (spire) { // Apex Tower, the landmark you can steer by
-            V3 c{.42f,.36f,.62f}; float hw[] = {24, 18, 13}, top[] = {96, 170, 244}; float y = .18f;
+            V3 c{.36f,.38f,.41f}; float hw[] = {24, 18, 13}, top[] = {96, 170, 244}; float y = .18f;
             for (int t = 0; t < 3; t++) {
                 V3 lo{cx-hw[t],y,cz-hw[t]}, hi{cx+hw[t],top[t],cz+hw[t]};
                 box(lo, hi, c, M_GLASS, 7, {.50f,.47f,.42f}); solid(lo, hi, true); y = top[t];
-                box({lo.x-.5f,top[t]-1.4f,lo.z-.5f}, {hi.x+.5f,top[t]-.02f,hi.z+.5f}, {.86f,.62f,.28f}, M_FLAT, 0, {.86f,.62f,.28f}, true);
+                box({lo.x-.5f,top[t]-1.4f,lo.z-.5f}, {hi.x+.5f,top[t]-.02f,hi.z+.5f}, {.50f,.44f,.35f}, M_FLAT, 0, {.50f,.44f,.35f}, true);
             }
             lots.push_back({{cx-24,0,cz-24}, {cx+24,244,cz+24}, true}); spireRoof = {cx, 244, cz};
-            for (int q = 0; q < 4; q++) tube({cx + (q&1 ? 11.5f : -11.5f), 244, cz + (q&2 ? 11.5f : -11.5f)}, .4f, .1f, 26, 6, {.86f,.62f,.28f}, M_FLAT);
+            for (int q = 0; q < 4; q++) tube({cx + (q&1 ? 11.5f : -11.5f), 244, cz + (q&2 ? 11.5f : -11.5f)}, .4f, .1f, 26, 6, {.50f,.44f,.35f}, M_FLAT);
         } else {
             float in = 4.5f, X0 = x0 + in, Z0 = z0 + in, X1 = x1 - in, Z1 = z1 - in; float k = g.f();
             if (k < .16f) building(X0 + 4, Z0 + 4, X1 - 4, Z1 - 4, height() * 1.15f, g);
@@ -198,27 +204,27 @@ void City::build() {
     v0 = verts.size(); begin();
     float vz = -3 * PITCH;
     for (int i = 0; i < BLOCKS; i++) {
-        float x = -HALF + i * PITCH; V3 c{.24f,.56f,.56f};
+        float x = -HALF + i * PITCH; V3 c{.31f,.41f,.39f};
         box({x,10,vz-3.4f}, {x+PITCH,11.2f,vz+3.4f}, c, M_FLAT, 0, {.62f,.55f,.45f}, true);
-        for (int s = -1; s <= 1; s += 2) box({x,11.2f,vz+s*3.2f-.1f}, {x+PITCH,12.1f,vz+s*3.2f+.1f}, {.70f,.40f,.26f}, M_FLAT, 0, {.7f,.4f,.26f});
+        for (int s = -1; s <= 1; s += 2) box({x,11.2f,vz+s*3.2f-.1f}, {x+PITCH,12.1f,vz+s*3.2f+.1f}, {.42f,.36f,.31f}, M_FLAT, 0, {.42f,.36f,.31f});
         for (int k = 0; k < 4; k++) { float px = x + 11 + k * 21; box({px-.5f,0,vz-.5f}, {px+.5f,10,vz+.5f}, c * .85f, M_FLAT, 0, c); solid({px-.5f,0,vz-.5f}, {px+.5f,10,vz+.5f}, false);
-            blob({px + 9, 11.8f, vz + (k & 1 ? 1.9f : -1.9f)}, 1.f, .8f, {.36f,.46f,.20f}, g); }
+            blob({px + 9, 11.8f, vz + (k & 1 ? 1.9f : -1.9f)}, 1.f, .8f, {.36f,.44f,.22f}, g); }
     }
     solid({-HALF,10,vz-3.4f}, {HALF,11.2f,vz+3.4f}, true);
     end(v0);
     { // The Old Light, on the corner of the harbour wall
         v0 = verts.size(); begin(); V3 c{SHORE - 13, 0, -SHORE + 13}; box(c - V3{9,0,9}, c + V3{9,3,9}, {.80f,.76f,.72f}, M_FLAT, 0, {.80f,.76f,.72f}); solid(c - V3{9,0,9}, c + V3{9,3,9}, false);
-        for (int k = 0; k < 6; k++) tube(c + V3{0,3 + k*7.f,0}, 4.6f - k*.3f, 4.3f - k*.3f, 7, 14, k & 1 ? V3{.98f,.96f,.90f} : V3{.92f,.28f,.26f}, M_FLAT); solid(c - V3{3.2f,0,3.2f}, c + V3{3.2f,45,3.2f}, true);
-        tube(c + V3{0,45,0}, 4.4f, 4.4f, .5f, 14, {.24f,.22f,.40f}, M_FLAT); tube(c + V3{0,45.5f,0}, 2.2f, 2.2f, 3.4f, 10, {1.f,.90f,.55f}, M_GLOW); tube(c + V3{0,48.9f,0}, 3.f, 2.6f, .8f, 14, {.92f,.28f,.26f}, M_FLAT); solid(c + V3{-3.6f,45,-3.6f}, c + V3{3.6f,45.5f,3.6f}, true); solid(c + V3{-2.4f,45,-2.4f}, c + V3{2.4f,49.7f,2.4f}, true); landmarks.push_back(c + V3{0,49.7f,0}); end(v0); }
+        for (int k = 0; k < 6; k++) tube(c + V3{0,3 + k*7.f,0}, 4.6f - k*.3f, 4.3f - k*.3f, 7, 14, k & 1 ? V3{.86f,.84f,.79f} : V3{.62f,.25f,.21f}, M_FLAT); solid(c - V3{3.2f,0,3.2f}, c + V3{3.2f,45,3.2f}, true);
+        tube(c + V3{0,45,0}, 4.4f, 4.4f, .5f, 14, {.22f,.23f,.24f}, M_FLAT); tube(c + V3{0,45.5f,0}, 2.2f, 2.2f, 3.4f, 10, {1.f,.90f,.55f}, M_GLOW); tube(c + V3{0,48.9f,0}, 3.f, 2.6f, .8f, 14, {.62f,.25f,.21f}, M_FLAT); solid(c + V3{-3.6f,45,-3.6f}, c + V3{3.6f,45.5f,3.6f}, true); solid(c + V3{-2.4f,45,-2.4f}, c + V3{2.4f,49.7f,2.4f}, true); landmarks.push_back(c + V3{0,49.7f,0}); end(v0); }
     { // The Big Wheel
-        v0 = verts.size(); begin(); V3 c{-SHORE + 12, 31, 60}; V3 red{.95f,.36f,.32f}, wh{.98f,.94f,.86f}; for (int s = -1; s <= 1; s += 2) for (int e = -1; e <= 1; e += 2) for (int k = 0; k < 6; k++) { V3 a{c.x + s*3.6f, k*31/6.f, c.z + e*(13 - k*13/6.f)}; box(a - V3{.5f,0,1.4f}, a + V3{.5f,5.3f,1.4f}, wh, M_FLAT, 0, wh, true); solid(a - V3{.5f,0,1.4f}, a + V3{.5f,5.3f,1.4f}, true); }
+        v0 = verts.size(); begin(); V3 c{-SHORE + 12, 31, 60}; V3 red{.60f,.27f,.23f}, wh{.80f,.78f,.74f}; for (int s = -1; s <= 1; s += 2) for (int e = -1; e <= 1; e += 2) for (int k = 0; k < 6; k++) { V3 a{c.x + s*3.6f, k*31/6.f, c.z + e*(13 - k*13/6.f)}; box(a - V3{.5f,0,1.4f}, a + V3{.5f,5.3f,1.4f}, wh, M_FLAT, 0, wh, true); solid(a - V3{.5f,0,1.4f}, a + V3{.5f,5.3f,1.4f}, true); }
         box(c - V3{4.2f,1,1}, c + V3{4.2f,1,1}, red, M_FLAT, 0, red, true); const int N = 32; for (int s = -1; s <= 1; s += 2) for (int k = 0; k < N; k++) { float a = k*2*PI/N, b = (k+1)*2*PI/N; for (float R : {25.f, 14.f}) { V3 A = c + V3{s*2.f, cosf(a)*R, sinf(a)*R}, B = c + V3{s*2.f, cosf(b)*R, sinf(b)*R}, o = norm(A - c - V3{s*2.f,0,0}) * .8f; quad(A - o, B - o, B + o, A + o, {float(s),0,0}, red, {1,1}, M_FLAT, 0); quad(B - o, A - o, A + o, B + o, {float(-s),0,0}, red, {1,1}, M_FLAT, 0); } }
         for (int k = 0; k < 12; k++) { float a = k*PI/6; V3 u{0,cosf(a),sinf(a)}, w{0,-sinf(a),cosf(a)}; for (int s = -1; s <= 1; s += 2) { V3 z = c + V3{s*2.02f,0,0}; quad(z - w*.25f, z + w*.25f, z + w*.25f + u*25, z - w*.25f + u*25, {float(s),0,0}, wh, {1,1}, M_FLAT, 0); quad(z + w*.25f, z - w*.25f, z - w*.25f + u*25, z + w*.25f + u*25, {float(-s),0,0}, wh, {1,1}, M_FLAT, 0); }
-            V3 g = c + u*25; static const V3 gc[] = {{1.f,.76f,.20f},{.30f,.70f,.66f},{.62f,.42f,.80f}}; box(g - V3{1.7f,2.6f,1.5f}, g + V3{1.7f,.2f,1.5f}, gc[k%3], M_FLAT, 0, gc[k%3], true); solid(g - V3{1.7f,2.6f,1.5f}, g + V3{1.7f,.2f,1.5f}, true); }
+            V3 g = c + u*25; static const V3 gc[] = {{.74f,.58f,.27f},{.31f,.47f,.46f},{.46f,.40f,.53f}}; box(g - V3{1.7f,2.6f,1.5f}, g + V3{1.7f,.2f,1.5f}, gc[k%3], M_FLAT, 0, gc[k%3], true); solid(g - V3{1.7f,2.6f,1.5f}, g + V3{1.7f,.2f,1.5f}, true); }
         landmarks.push_back(c + V3{0,25.2f,0}); end(v0); }
     // Harbour cranes.
     for (int k = 0; k < 5; k++) {
-        v0 = verts.size(); begin(); float x = -330 + k * 165, z = SHORE - 12; V3 c{.96f,.40f,.24f};
+        v0 = verts.size(); begin(); float x = -330 + k * 165, z = SHORE - 12; V3 c{.68f,.38f,.21f};
         auto part = [&](V3 a, V3 b) { box(a, b, c, M_FLAT, 0, c, true); solid(a, b, true); };
         for (int q = 0; q < 4; q++) { float px = x + (q&1 ? 8 : -9), pz = z + (q&2 ? 7 : -8); part({px,0,pz}, {px+1.2f,38,pz+1.2f}); }
         part({x-9,38,z-8}, {x+9.2f,40,z+8.2f}); part({x-1.5f,40,z-22}, {x+1.5f,42.4f,z+52}); part({x-1,42.4f,z-2}, {x+1,56,z}); part({x-3,40,z-7}, {x+3,45,z-2.5f});

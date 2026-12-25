@@ -7,6 +7,11 @@ FLAGS=(-target arm64-apple-tvos14.0 -isysroot "$SDK" -std=c++17 -O2 -ffast-math 
 for f in src/*.cpp tvos/main.mm; do "$CXX" "${FLAGS[@]}" $([[ $f == *.mm ]] && echo -fobjc-arc) -c "$f" -o "$OUT/obj/$(basename "$f").o" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p"; done
 "$CXX" -target arm64-apple-tvos14.0 -isysroot "$SDK" "$OUT"/obj/*.o -o "$APP/Tallwind" -framework UIKit -framework Foundation -framework OpenGLES -framework QuartzCore -framework GameController -framework AVFoundation -framework CoreGraphics
+# Sculpt the figures and paint the textures on this Mac; the app only carries the result.
+HOST=(xcrun --sdk macosx clang++ -std=c++17 -O2 -Wall -Wno-misleading-indentation); mkdir -p "$OUT/bake"; pids=()
+for f in models/*.cpp src/assets.cpp src/actor.cpp; do "${HOST[@]}" -c "$f" -o "$OUT/bake/$(basename "$f").o" & pids+=($!); done
+for p in "${pids[@]}"; do wait "$p"; done
+"${HOST[@]}" "$OUT"/bake/*.o -o "$OUT/baker"; "$OUT/baker" "$APP/models.bin"; [ "$(stat -f %z "$APP/models.bin")" -gt 5000000 ]
 cp tvos/Info.plist "$APP/Info.plist"; /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $N" "$APP/Info.plist"
 xcrun actool tvos/Assets.xcassets --compile "$APP" --platform appletvos --minimum-deployment-target 14.0 --target-device tv --app-icon "App Icon & Top Shelf Image" --output-partial-info-plist "$OUT/icon.plist" --output-format human-readable-text
 /usr/libexec/PlistBuddy -c "Merge $OUT/icon.plist" "$APP/Info.plist"; plutil -convert binary1 "$APP/Info.plist"; printf 'APPL????' > "$APP/PkgInfo"

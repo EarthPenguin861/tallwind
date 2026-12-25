@@ -18,6 +18,5 @@ struct Rig {
     void solve();
     V3 at(Joint j, V3 off = {}) const { return world[j].point(off); }
 };
-struct BodyVtx { V3 p; uint32_t n; uint8_t joint[2], weight, color; };
-enum BodyKind { BODY_HERO, BODY_SENTRY, BODY_CITIZEN, BODY_CAST, BODY_GADFLY, BODY_WEAVER, BODY_COUNT };
-void buildBody(BodyKind kind, std::vector<BodyVtx>& v, std::vector<uint16_t>& idx);
+struct BodyVtx { V3 p; uint32_t n; uint8_t joint[2], weight, color, mat, open, edge, pad; };
+enum BodyKind { BODY_HERO, BODY_ALEX, BODY_PRIYA, BODY_DEZ, BODY_SAM, BODY_JUNIE, BODY_VOSS, BODY_WEAVER, BODY_GADFLY, BODY_GLITCH, BODY_MAN, BODY_WOMAN, BODY_SENTRY, BODY_BRUTE, BODY_DRONE, BODY_SHIELD, BODY_NODE, BODY_SPOOL, BODY_COUNT }; // cast in story order; from BODY_DRONE on, props in one piece

@@ -7,7 +7,9 @@
 #include "../src/game.h"
 
 std::string platformLoad() { NSString *s = [NSUserDefaults.standardUserDefaults stringForKey:@"save"]; return s ? std::string(s.UTF8String) : std::string(); }
-void platformSave(const std::string &d) { [NSUserDefaults.standardUserDefaults setObject:[NSString stringWithUTF8String:d.c_str()] forKey:@"save"]; }
+static BOOL gMeasure; // started with -measure: plays by itself, shows its speed, and leaves the saved game alone
+void platformSave(const std::string &d) { if (!gMeasure) [NSUserDefaults.standardUserDefaults setObject:[NSString stringWithUTF8String:d.c_str()] forKey:@"save"]; }
+std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundle.resourcePath.UTF8String) + "/" + n; }
 
 @interface GLView : UIView
 @end
@@ -19,7 +21,7 @@ void platformSave(const std::string &d) { [NSUserDefaults.standardUserDefaults s
 @end
 @implementation PlayController {
     EAGLContext *_gl; GLuint _fb, _rb; GLint _w, _h; CADisplayLink *_link; AVAudioEngine *_audio; AVAudioSourceNode *_source;
-    CFTimeInterval _last; double _work; int _frames; BOOL _ready, _active, _half; int _good;
+    CFTimeInterval _last; double _work, _cpu; int _frames; BOOL _ready, _active, _half; int _good;
 }
 - (void)loadView { self.view = [[GLView alloc] initWithFrame:UIScreen.mainScreen.bounds]; }
 - (void)viewDidLoad {
@@ -77,12 +79,15 @@ void platformSave(const std::string &d) { [NSUserDefaults.standardUserDefaults s
     if (!_active) return;
     CFTimeInterval now = link.timestamp; float dt = _last > 0 ? (float)(now - _last) : 1 / 60.f; _last = now; dt = clampf(dt, 1 / 120.f, 1 / 15.f);
     [EAGLContext setCurrentContext:_gl];
-    game.frame([self readPad], dt); BOOL title = game.screen == Screen::Title; if (self.controllerUserInteractionEnabled != title) self.controllerUserInteractionEnabled = title;
+    Pad pad = gMeasure ? Pad() : [self readPad]; CFTimeInterval began = CACurrentMediaTime();
+    if (gMeasure) { static double t = 0; t += dt; bool tap = fmod(t, .8) < .15; if (game.screen != Screen::Play) pad.a = tap; else { game.tut = 99; pad.ly = 1; pad.r2 = t > 6; pad.a = game.p.move == Move::Ground && tap; } }
+    game.frame(pad, dt); BOOL title = game.screen == Screen::Title; if (self.controllerUserInteractionEnabled != title) self.controllerUserInteractionEnabled = title;
     game.draw();
     GLenum gone = GL_COLOR_ATTACHMENT0; (void)gone; glBindRenderbuffer(GL_RENDERBUFFER, _rb); [_gl presentRenderbuffer:GL_RENDERBUFFER];
     // Hold the frame rate by changing the internal resolution. If even the smallest size misses 60, run at a steady 30 with a sharper picture.
-    _work += dt; if (++_frames < (_half ? 30 : 45)) return;
-    double avg = _work / _frames, want = _half ? 1 / 30.0 : 1 / 60.0; _work = 0; _frames = 0;
+    _cpu += CACurrentMediaTime() - began; _work += dt; if (++_frames < (_half ? 30 : 45)) return;
+    double avg = _work / _frames, want = _half ? 1 / 30.0 : 1 / 60.0, cpu = _cpu / _frames * 1000; _work = _cpu = 0; _frames = 0;
+    if (gMeasure) { char s[96]; snprintf(s, 96, "%.1f fps, picture %d%%, code %.1f ms, %d draws", 1 / avg, int(gfx.res * 100 + .5f), cpu, gfx.drawCalls); game.meter = s; }
     if (avg > want * 1.08) { _good = 0; if (gfx.res > .56f) gfx.res = MAX(.55f, gfx.res - .08f); else if (!_half) { _half = YES; gfx.res = .85f; _link.preferredFramesPerSecond = 30; } }
     else if (++_good > 6 && gfx.res < 1) { gfx.res = MIN(1.f, gfx.res + .04f); _good = 0; }
     static int n = 0; if (++n % 12 == 1) NSLog(@"Tallwind: %.1f fps, scale %.2f, %d calls", 1 / avg, gfx.res, gfx.drawCalls);
@@ -94,7 +99,7 @@ void platformSave(const std::string &d) { [NSUserDefaults.standardUserDefaults s
 @end
 @implementation AppDelegate
 - (BOOL)application:(UIApplication *)app didFinishLaunchingWithOptions:(NSDictionary *)o {
-    app.idleTimerDisabled = YES; self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds]; self.window.rootViewController = [PlayController new]; [self.window makeKeyAndVisible]; return YES;
+    gMeasure = [NSProcessInfo.processInfo.arguments containsObject:@"-measure"]; app.idleTimerDisabled = YES; self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds]; self.window.rootViewController = [PlayController new]; [self.window makeKeyAndVisible]; return YES;
 }
 @end
 int main(int argc, char *argv[]) { @autoreleasepool { return UIApplicationMain(argc, argv, nil, NSStringFromClass(AppDelegate.class)); } }

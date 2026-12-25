@@ -1,4 +1,9 @@
 #pragma once
+#ifdef __APPLE__
+#include <OpenGLES/ES3/gl.h>
+#else
+#include <GLES3/gl3.h>
+#endif
 #include "city.h"
 #include "actor.h"
 struct Palette { V3 c[8]; float glow = 0; };       // glow lights slot 7
@@ -11,10 +16,10 @@ enum Font { F_REG, F_BOLD };
 struct Renderer {
     int outW = 0, outH = 0, w = 0, h = 0; float res = 1; // res: share of the internal size in use, .55 to 1
     GLuint target = 0;
-    Camera cam; int timeIndex = 0; float clock = 0, blur = 0, flash = 0; V3 flashCol{1,1,1}; float dim = 0, sat = 1, power = 1; // power: the city's own lights, 0 in the blackout
+    Camera cam; int timeIndex = 0; float clock = 0, blur = 0, flash = 0; V3 flashCol{1,1,1}; float dim = 0, sat = 1, power = 1, closeUp = 4; // power: the city's own lights, 0 in the blackout
     bool init(int outW, int outH, float scale);
     void begin(V3 focus);                           // resets the frame's draw lists
-    void body(BodyKind k, const Rig& r, const Palette& p);
+    void body(BodyKind k, const Rig& r, const Palette& p); void prop(BodyKind k, const M4& at, const Palette& p, V3 pos);
     void inst(const Inst& i) { insts.push_back(i); }
     // World-space effects (alpha blended; additive when glow)
     void ribbon(V3 a, V3 b, float wa, float wb, V3 col, float aa, float ab, bool glow = false);
@@ -24,7 +29,7 @@ struct Renderer {
     void end();                                     // draws the world, then the queued interface
     // Interface, in 1920x1080 units
     void rect(float x, float y, float w, float h, V3 c, float a = 1);
-    void quad2(V2 a, V2 b, V2 c, V2 d, V3 col, float al = 1);
+    void quad2(V2 a, V2 b, V2 c, V2 d, V3 col, float al = 1); void fade(float x, float y, float w, float h, V3 c, float top, float bottom);
     void line2(V2 a, V2 b, float w, V3 c, float al = 1);
     void disc2(V2 c, float r, V3 col, float a = 1, float hole = 0);
     float text(float x, float y, float size, const std::string& s, V3 c, float a = 1, Font f = F_REG, int align = 0, bool shadow = false);
@@ -38,9 +43,9 @@ private:
     struct UiVtx { V2 p, uv; uint32_t c; }; struct UiCmd { int first, count; float clip[4]; bool clipped; };
     std::vector<BodyDraw> bodies; std::vector<Inst> insts; std::vector<FxVtx> fxA, fxG; std::vector<UiVtx> ui; std::vector<UiCmd> cmds;
     GLuint msFbo = 0, msCol = 0, msDep = 0, fbo = 0, tex = 0, bloomFbo[2] = {}, bloomTex[2] = {}, farFbo = 0, farTex = 0, nearFbo = 0, nearTex = 0;
-    GLuint cityVao = 0, cityVbo = 0, cityIbo = 0, bodyVao[BODY_COUNT] = {}, fxVao = 0, fxVbo = 0, uiVao = 0, uiVbo = 0, instVao = 0, instVbo = 0, waterVao = 0, emptyVao = 0; int bodyN[BODY_COUNT] = {}, carN = 0;
+    GLuint cityVao = 0, cityVbo = 0, cityIbo = 0, bodyVao[BODY_COUNT][3] = {}, grain = 0, surf = 0, fxVao = 0, fxVbo = 0, uiVao = 0, uiVbo = 0, instVao = 0, instVbo = 0, waterVao = 0, emptyVao = 0; int bodyN[BODY_COUNT][3] = {}, carN = 0;
     GLuint pCity = 0, pCityD = 0, pBody = 0, pBodyD = 0, pCar = 0, pCarD = 0, pWater = 0, pSky = 0, pFx = 0, pUi = 0, pPost = 0, pDown = 0, pBlur = 0, noise = 0, fontTex = 0;
     V3 focus; M4 farVp, nearVp; int farTime = -1;
-    void drawCity(const M4& vp, int part); GLuint pWall = 0; void drawBodies(GLuint p, bool depth, bool main = false); GLuint pHull = 0, pCarH = 0; void drawCars(GLuint p); void common(GLuint p); void upload(GLuint vbo, const void* d, size_t n);
+    void drawCity(const M4& vp, int part); GLuint pWall = 0; void drawBodies(GLuint p, bool depth, bool main = false); void drawCars(GLuint p); void common(GLuint p); void upload(GLuint vbo, const void* d, size_t n);
 };
 extern Renderer gfx;

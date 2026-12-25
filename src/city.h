@@ -7,7 +7,7 @@ constexpr float PITCH = 84, STREET = 22, HALF = BLOCKS * PITCH / 2, SHORE = HALF
 struct Box { V3 lo, hi; bool anchor; };             // anchor: tethers and zips may use it
 struct Hit { float t = 1e9f; V3 p, n; int box = -1; };
 struct Vtx { V3 p; uint32_t n; uint32_t c; V2 uv; uint8_t mat, seed, ex, ey; };
-struct Chunk { V3 lo, hi; int first = 0, count = 0, walls = 0; };  // window walls come first in the range
+struct Chunk { V3 lo, hi; int first = 0, count = 0, walls = 0, fine = 0; };  // window walls first in the range, small things nobody sees from afar last
 struct Lot { V3 lo, hi; bool top; };                // footprints for the map; roofs for placing things
 
 struct City {
@@ -25,7 +25,7 @@ private:
     static constexpr float CELL = 21; static constexpr int GN = 54;
     std::vector<int> grid[GN * GN]; mutable std::vector<uint32_t> stamp; mutable uint32_t tick = 0;
     static int gi(float v) { return std::clamp(int((v + GN * CELL / 2) / CELL), 0, GN - 1); }
-    bool round = false; void solid(V3 lo, V3 hi, bool anchor);
+    bool round = false, fine = false; void solid(V3 lo, V3 hi, bool anchor);
     void quad(V3 a, V3 b, V3 c, V3 d, V3 n, V3 col, V2 uv, int mat, int seed);
     void box(V3 lo, V3 hi, V3 col, int mat, int seed, V3 roof, bool bottom = false);
     void tube(V3 base, float r0, float r1, float h, int sides, V3 col, int mat);

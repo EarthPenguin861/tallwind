@@ -1,20 +1,20 @@
-// Bug-Man: No One Asked For A Hero. A prologue and twelve chapters, each a list of beats (comic panels) around a list of stages.
+// Bug-Man: No One Asked For A Hero. A prologue and twelve chapters, each a list of beats (short scenes) around a list of stages.
 #include "story.h"
 const char* const CAST_NAME[] = {"Alex", "Priya", "Dez", "Sam Okoro", "Junie", "Dr. Voss", "The Weaver", "Gadfly", "Glitch"};
 static Palette pal(std::initializer_list<V3> c, float glow = 0) { Palette p; int i = 0; for (V3 v : c) p.c[i++] = v; p.glow = glow; return p; }
 // jacket, trousers, boots, hair, skin, accent, dark, light
 const Palette CAST_PAL[] = {
-    pal({{.24f,.25f,.30f},{.22f,.30f,.46f},{.80f,.80f,.82f},{.16f,.11f,.10f},{.84f,.62f,.48f},{.96f,.70f,.14f},{.10f,.09f,.12f},{1,1,1}}),
-    pal({{.16f,.52f,.50f},{.20f,.20f,.28f},{.72f,.34f,.26f},{.10f,.07f,.10f},{.62f,.42f,.32f},{.98f,.80f,.36f},{.10f,.08f,.12f},{1,1,1}}),
-    pal({{.86f,.40f,.22f},{.26f,.28f,.34f},{.90f,.88f,.84f},{.09f,.07f,.08f},{.42f,.28f,.21f},{.95f,.92f,.84f},{.09f,.07f,.09f},{1,1,1}}),
-    pal({{.17f,.22f,.36f},{.14f,.16f,.24f},{.10f,.10f,.12f},{.58f,.57f,.57f},{.36f,.24f,.18f},{.80f,.80f,.78f},{.09f,.08f,.10f},{1,1,1}}),
-    pal({{.98f,.78f,.20f},{.98f,.78f,.20f},{.80f,.26f,.24f},{.44f,.24f,.14f},{.92f,.72f,.60f},{.98f,.90f,.56f},{.12f,.09f,.12f},{1,1,1}}),
-    pal({{.22f,.20f,.30f},{.18f,.17f,.25f},{.08f,.07f,.10f},{.66f,.66f,.70f},{.88f,.72f,.64f},{.93f,.93f,.95f},{.11f,.10f,.14f},{1,1,1}}),
-    pal({{.17f,.13f,.24f},{.12f,.10f,.18f},{.10f,.08f,.14f},{.22f,.17f,.32f},{.05f,.04f,.08f},{.44f,.26f,.62f},{.06f,.05f,.09f},{.78f,.50f,1.f}}, 1.8f),
-    pal({{.14f,.42f,.32f},{.13f,.24f,.22f},{.74f,.44f,.24f},{.18f,.50f,.38f},{.10f,.12f,.12f},{.82f,.50f,.28f},{.08f,.11f,.11f},{1.f,.62f,.18f}}, 1.3f),
-    pal({{.12f,.13f,.18f},{.30f,.31f,.36f},{.95f,.30f,.58f},{.30f,.90f,.86f},{.93f,.80f,.74f},{.95f,.30f,.58f},{.09f,.08f,.12f},{1,1,1}}) };
+    pal({{.29f,.31f,.35f},{.27f,.33f,.43f},{.66f,.65f,.62f},{.21f,.15f,.12f},{.71f,.54f,.44f},{.66f,.63f,.57f},{.12f,.10f,.10f},{.84f,.82f,.79f}}),
+    pal({{.22f,.41f,.41f},{.22f,.23f,.30f},{.44f,.29f,.21f},{.13f,.10f,.10f},{.60f,.43f,.34f},{.76f,.64f,.40f},{.12f,.10f,.11f},{.84f,.82f,.79f}}),
+    pal({{.60f,.36f,.24f},{.28f,.29f,.32f},{.70f,.67f,.61f},{.12f,.10f,.10f},{.44f,.32f,.26f},{.70f,.68f,.63f},{.13f,.12f,.12f},{.82f,.79f,.75f}}),
+    pal({{.23f,.27f,.36f},{.19f,.21f,.27f},{.15f,.14f,.15f},{.55f,.54f,.53f},{.41f,.30f,.24f},{.72f,.62f,.36f},{.13f,.13f,.15f},{.80f,.77f,.73f}}),
+    pal({{.80f,.62f,.18f},{.30f,.36f,.48f},{.60f,.22f,.18f},{.42f,.28f,.19f},{.74f,.57f,.47f},{.74f,.70f,.60f},{.24f,.26f,.34f},{.86f,.84f,.81f}}),
+    pal({{.26f,.26f,.31f},{.23f,.23f,.28f},{.14f,.12f,.12f},{.62f,.61f,.61f},{.69f,.55f,.48f},{.80f,.80f,.80f},{.30f,.13f,.15f},{.80f,.78f,.76f}}),
+    pal({{.24f,.22f,.28f},{.18f,.17f,.22f},{.38f,.36f,.42f},{.70f,.67f,.64f},{.1f,.1f,.1f},{.32f,.27f,.40f},{.14f,.13f,.16f},{.74f,.46f,1.f}}, 2.0f),
+    pal({{.29f,.29f,.31f},{.20f,.20f,.22f},{.40f,.40f,.40f},{.32f,.32f,.34f},{.1f,.1f,.1f},{.62f,.39f,.25f},{.14f,.14f,.15f},{1.f,.62f,.18f}}, 1.1f),
+    pal({{.20f,.20f,.24f},{.30f,.31f,.35f},{.5f,.5f,.5f},{.26f,.62f,.62f},{.68f,.55f,.49f},{.82f,.30f,.48f},{.14f,.13f,.16f},{.30f,.62f,.66f}}, .7f) };
 // suit, trousers, plates, helmet, lenses, amber, dark, pale
-const Palette HERO_PAL = pal({{.15f,.15f,.19f},{.13f,.13f,.17f},{.34f,.35f,.42f},{.86f,.87f,.91f},{.92f,.13f,.15f},{.98f,.70f,.12f},{.07f,.07f,.10f},{.80f,.81f,.87f}});
+const Palette HERO_PAL = pal({{.27f,.28f,.33f},{.22f,.23f,.28f},{.38f,.39f,.43f},{.74f,.74f,.73f},{.78f,.05f,.05f},{.80f,.48f,.10f},{.16f,.16f,.19f},{.69f,.68f,.65f}});
 
 const std::vector<Beat> PROLOGUE = {
     {C_ALEX, "Alex Moreno. Twenty-one, engineering student, two months behind on the rent.", 0},

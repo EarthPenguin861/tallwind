@@ -93,7 +93,7 @@ void Game::findZip() { // the ledge closest to the middle of the view
     });
 }
 void Game::land(float s) {
-    if (p.diving && s > 20) { bool any = false; for (Foe& f : foes) if (!f.dead && len(f.pos - p.pos) < 6.5f) { any = true; f.shield = 0; strike(f, 30, norm(flat(f.pos - p.pos)) * 10 + V3{0,8,0}, true); } if (any) { slow = .35f; sfx(S_SLAM); shake = 1; pop(p.pos + V3{0,1,0}, "Ka-thoom!", {1.f,.42f,.32f}, 100); shots.push_back({p.pos, {}, 0, true, 1}); } }
+    if (p.diving && s > 20) { bool any = false; for (Foe& f : foes) if (!f.dead && len(f.pos - p.pos) < 6.5f) { any = true; f.shield = 0; strike(f, 30, norm(flat(f.pos - p.pos)) * 10 + V3{0,8,0}, true); } if (any) { slow = .35f; sfx(S_SLAM); shake = 1; shots.push_back({p.pos, {}, 0, true, 1}); } }
     p.move = Move::Ground; p.stateT = 0; p.chain = 0; p.flipping = false; p.diving = false; sfx(s > 14 ? S_LAND : S_STEP, clampf(s / 25, .25f, 1), rng.f(.9f, 1.1f));
     if (s > 17) { p.hardLand = len(flat(p.vel)) > 7 ? .38f : .5f; burst(p.pos, 14, {.62f,.57f,.50f}, 4, .35f, .6f, false, 1); shake = std::min(1.f, s / 50); }
     if (len(flat(p.vel)) > 7) p.roll = s > 17 ? .01f : 0;
