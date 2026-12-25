@@ -43,7 +43,7 @@ private:
     struct UiVtx { V2 p, uv; uint32_t c; }; struct UiCmd { int first, count; float clip[4]; bool clipped; };
     std::vector<BodyDraw> bodies; std::vector<Inst> insts; std::vector<FxVtx> fxA, fxG; std::vector<UiVtx> ui; std::vector<UiCmd> cmds;
     GLuint msFbo = 0, msCol = 0, msDep = 0, fbo = 0, tex = 0, bloomFbo[2] = {}, bloomTex[2] = {}, farFbo = 0, farTex = 0, nearFbo = 0, nearTex = 0;
-    GLuint cityVao = 0, cityVbo = 0, cityIbo = 0, bodyVao[BODY_COUNT][3] = {}, grain = 0, surf = 0, fxVao = 0, fxVbo = 0, uiVao = 0, uiVbo = 0, instVao = 0, instVbo = 0, waterVao = 0, emptyVao = 0; int bodyN[BODY_COUNT][3] = {}, carN = 0;
+    GLuint cityVao = 0, cityVbo = 0, cityIbo = 0, bodyVao[BODY_COUNT][3] = {}, grain = 0, surf = 0, fxVao = 0, fxVbo = 0, uiVao = 0, uiVbo = 0, instVao = 0, instVbo = 0, emptyVao = 0; int bodyN[BODY_COUNT][3] = {}, carN = 0;
     GLuint pCity = 0, pCityD = 0, pBody = 0, pBodyD = 0, pCar = 0, pCarD = 0, pWater = 0, pSky = 0, pFx = 0, pUi = 0, pPost = 0, pDown = 0, pBlur = 0, noise = 0, fontTex = 0;
     V3 focus; M4 farVp, nearVp; int farTime = -1;
     void drawCity(const M4& vp, int part); GLuint pWall = 0; void drawBodies(GLuint p, bool depth, bool main = false); void drawCars(GLuint p); void common(GLuint p); void upload(GLuint vbo, const void* d, size_t n);
