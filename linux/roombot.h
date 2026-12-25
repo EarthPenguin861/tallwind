@@ -1,0 +1,41 @@
+// The playtester indoors: finds a way round the furniture, searches, reads, opens locks and answers questions.
+#pragma once
+#include "../src/game.h"
+#include <queue>
+struct Grid { // which spots of a room a person can stand on, and how far each is from one point
+    static constexpr float S = .16f; int w = 0, d = 0; V3 o; std::vector<uint8_t> wall; std::vector<int> dist;
+    int cell(V3 p) const { int x = std::clamp(int((p.x - o.x) / S), 0, w - 1), z = std::clamp(int((p.z - o.z) / S), 0, d - 1); return z * w + x; }
+    V3 mid(int c) const { return {o.x + (c % w + .5f) * S, 0, o.z + (c / w + .5f) * S}; }
+    void scan(int room, float r = .44f) { const Room& k = rooms.r[room]; w = int(k.size.x / S); d = int(k.size.z / S); o = k.o - V3{k.size.x / 2, 0, k.size.z / 2}; wall.assign(w * d, 0); for (int c = 0; c < w * d; c++) { V3 p = mid(c); city.near({p.x - r, .35f + k.o.y, p.z - r}, {p.x + r, 1.6f + k.o.y, p.z + r}, [&](const Box&, int) { wall[c] = 1; }); } }
+    int open(V3 p, float reach) const { int best = -1; float bd = reach; for (int c = 0; c < w * d; c++) if (!wall[c]) { float l = len(flat(mid(c) - p)); if (l < bd) { bd = l; best = c; } } return best; }   // nearest free spot
+    void from(int s) { dist.assign(w * d, -1); if (s < 0) return; std::queue<int> q; q.push(s); dist[s] = 0; while (!q.empty()) { int c = q.front(); q.pop(); int x = c % w, z = c / w; const int dx[] = {1,-1,0,0}, dz[] = {0,0,1,-1}; for (int i = 0; i < 4; i++) { int a = x + dx[i], b = z + dz[i], e = b * w + a; if (a < 0 || b < 0 || a >= w || b >= d || wall[e] || dist[e] >= 0) continue; dist[e] = dist[c] + 1; q.push(e); } } }
+};
+static Grid grid; static int gridRoom = -1; static bool gridOpen = false;
+static V3 wayTo(V3 to, float reach) { // direction to walk, zero when there
+    Room& k = rooms.r[game.inRoom]; if (gridRoom != game.inRoom || gridOpen != k.open) { grid.scan(gridRoom = game.inRoom); gridOpen = k.open; }
+    V3 me = game.p.pos; int s = grid.open(to, reach); if (s < 0) return norm(flat(to - me)); grid.from(s); int c = grid.open(me, .8f); if (c < 0 || grid.dist[c] < 0) return norm(flat(to - me)); if (grid.dist[c] <= 1) return {};
+    for (int i = 0; i < 5 && grid.dist[c] > 0; i++) { int x = c % grid.w, z = c / grid.w, n = c; const int dx[] = {1,-1,0,0}, dz[] = {0,0,1,-1}; for (int j = 0; j < 4; j++) { int a = x + dx[j], b = z + dz[j], e = b * grid.w + a; if (a >= 0 && b >= 0 && a < grid.w && b < grid.d && grid.dist[e] >= 0 && grid.dist[e] < grid.dist[n]) n = e; } c = n; } return norm(flat(grid.mid(c) - me));
+}
+static void walk(Pad& q, V3 w, float k = 1) { q.lx = dot(w, yawRight(game.camYaw)) * k; q.ly = dot(w, yawDir(game.camYaw)) * k; }
+static bool roomScreens(Pad& q, int f) { // look, code and question screens
+    static int wrongs = 0; if (game.screen != Screen::Look && game.screen != Screen::Code && game.screen != Screen::Ask) { return false; } q = Pad(); if (game.lookT < .5f) return true;
+    if (game.screen == Screen::Look) { if (!game.turnedIt) q.rx = 1; else q.a = game.lookT > 1.2f && f % 12 < 4; }
+    else if (game.screen == Screen::Ask) { int want = game.askBad || wrongs % 2 ? PLACES[game.inRoom].q.right : (PLACES[game.inRoom].q.right + 1) % 3; if (game.askRight) q.a = f % 12 < 4; else if (game.askPick != want) q.down = f % 12 < 4; else if (f % 24 < 4) { q.a = true; } if (game.askBad) wrongs = 1; if (game.askRight) wrongs = 0; }
+    else { const char* c = PLACES[game.inRoom].lock.code; int i = game.codeAt; if (game.codeTry[i] != c[i] - '0') q.up = f % 8 < 3; else if (i < 3) q.right = f % 8 < 3; else q.a = f % 12 < 4; if (game.codeTry[i] == c[i] - '0' && i == 3) for (int j = 0; j < 3; j++) if (game.codeTry[j] != c[j] - '0') { q.a = false; q.left = f % 8 < 3; } } return true;
+}
+static bool roomBot(Pad& q, int f) { // true when this frame's buttons were chosen here
+    if (roomScreens(q, f)) return true; if (game.screen != Screen::Play) return false; if (game.doorT > 0) { q = Pad(); return true; } Player& p = game.p; const bool y = f % 14 < 4;
+    if (game.inRoom < 0) { if (!game.inStage(ST_ROOM) || !game.hasGoal || p.move != Move::Ground) return false; V3 to = flat(game.goal - p.pos); if (len(to) > 9 || fabsf(game.goal.y - p.pos.y) > 2) return false; q = Pad(); if (game.use == U_DOOR) q.y = y; else { static float held = 0; static int around = 0; V3 w = norm(to); held = len(flat(p.vel)) < 1 ? held + 1 / 60.f : 0; if (held > .4f) { around = 60; held = 0; } if (around > 0) { around--; w = yawDir(yawOf(w) + 1.3f); } walk(q, w, .8f); } return true; }
+    int foe = -1; float fd = 1e9f; for (size_t i = 0; i < game.foes.size(); i++) if (!game.foes[i].dead) { float d = len(game.foes[i].pos - p.pos); if (d < fd) { fd = d; foe = int(i); } } if (foe >= 0) { if (fd < 2.6f) return false; q = Pad(); walk(q, wayTo(game.foes[foe].pos, 1.5f)); if (f % 200 < 4) q.r1 = true; return true; }
+    q = Pad(); const int r = game.inRoom; const Room& k = rooms.r[r]; if (game.leaving || game.cur < 0) { if (game.use == U_DOOR) q.y = y; else walk(q, wayTo(k.door, 1)); return true; } if (!game.inStage(ST_ROOM) || game.ghostT >= 0) return true;
+    static const bool everything = getenv("TW_ALL"); int first = 0; while (FINDS[first].place != r) first++; const Lock& l = PLACES[r].lock; int best = -1; float bd = 1e9f; for (size_t i = 0; i < FINDS.size(); i++) if (FINDS[i].place == r && !game.found[i] && (FINDS[i].need || everything) && (!FINDS[i].gate || game.unlocked[r])) { float d = len(FINDS[i].at - p.pos); if (d < bd) { bd = d; best = int(i); } }
+    if (best >= 0) { if (game.use == U_FIND && game.useAt == best) q.y = y; else { V3 w = wayTo(FINDS[best].at, 1.35f); walk(q, w); if (len(w) < .1f) { walk(q, norm(flat(FINDS[best].at - p.pos)), .5f); if (game.use != U_NONE && f % 200 > 150) q.y = y; } } return true; }
+    if (l.name && !game.unlocked[r] && (l.key < 0 || game.found[first + l.key])) { if (game.use == U_LOCK) q.y = y; else { V3 w = wayTo(k.o + l.at, 1.4f); walk(q, len(w) < .1f ? norm(flat(k.o + l.at - p.pos)) * .5f : w); } } return true;
+}
+static int roomCheck() { // every find, lock, talking spot and fight position can be reached on foot
+    int bad = 0; auto say = [&](bool ok, int r, const std::string& s) { if (!ok) { bad++; printf("FAIL %s: %s\n", PLACES[r].name, s.c_str()); } }; for (int r = 0; r < PLACE_N; r++) { Room& k = rooms.r[r]; int n = 0; for (int open = 0; open < 2; open++) { rooms.setLock(r, open); if (open) k.slide = 1; Grid g; g.scan(r); int s = g.open(k.door, .5f); say(s >= 0, r, "the way in is blocked"); if (s < 0) continue; g.from(s);
+            auto reach = [&](V3 p, float far) { float b = 99; for (int c = 0; c < g.w * g.d; c++) if (g.dist[c] >= 0) b = std::min(b, len(flat(g.mid(c) - p))); return b <= far ? -1.f : b; };
+            for (const Find& f : FINDS) if (f.place == r && f.gate == bool(open)) { n++; float b = reach(f.at, 1.4f); say(b < 0, r, std::string(f.name) + " is " + std::to_string(b) + " m from anywhere to stand"); V3 l = f.at - k.o; say(fabsf(l.x) < k.size.x / 2 && fabsf(l.z) < k.size.z / 2 && l.y >= 0 && l.y < 2.2f, r, std::string(f.name) + " is outside the room"); }
+            if (!open) { if (PLACES[r].lock.name) say(reach(k.o + PLACES[r].lock.at, 1.5f) < 0, r, "the lock can't be reached"); say(reach(k.talk, .3f) < 0, r, "the talking spot is blocked"); for (V3 v : k.spawns) say(reach(v, .35f) < 0, r, "a fight position is blocked at " + std::to_string(v.x - k.o.x) + " " + std::to_string(v.z - k.o.z)); for (V3 v : k.ghost) say(reach(v, .4f) < 0, r, "the replay walks through something at " + std::to_string(v.x - k.o.x) + " " + std::to_string(v.z - k.o.z)); } } rooms.setLock(r, false); const City::Door& d = city.doors[r]; int in = 0; city.near(d.at + V3{-.4f,.3f,-.4f}, d.at + V3{.4f,1.7f,.4f}, [&](const Box&, int) { in++; }); say(in == 0, r, "the street door is blocked"); say(fabsf(city.floorAt(d.at) - d.at.y) < .3f, r, "the street door floats");
+        printf("%-26s %4.1f x %4.1f m, %5zu triangles, %d finds, %zu lamps, street door at %.0f %.1f %.0f\n", PLACES[r].name, k.size.x, k.size.z, k.idx.size() / 3, n, k.lamps.size(), d.at.x, d.at.y, d.at.z); } for (const Find& f : FINDS) say(len(f.at) > 1, f.place, std::string(f.name) + " was never placed"); printf("%d problems\n", bad); return bad;
+}

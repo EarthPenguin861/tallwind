@@ -6,7 +6,7 @@ for f in src/*.cpp linux/main.cpp; do o=build/$(basename $f .cpp).o
   while [ "$(jobs -rp | wc -l)" -ge 3 ]; do sleep .1; done
 done
 for p in "${pids[@]}"; do wait $p; done
-g++ build/*.o -o build/tallwind -l:libEGL.so.1 -l:libGLESv2.so.2
+g++ build/*.o -pthread -o build/tallwind -l:libEGL.so.1 -l:libGLESv2.so.2
 # Models and textures are baked once, and again whenever their code changes.
 [ -n "$NOBAKE" ] && exit 0
 if [ ! -f build/models.bin ] || [ -n "$(find models src/assets.* src/actor.* -newer build/models.bin | head -1)" ]; then mkdir -p build/models; pids=()

@@ -6,6 +6,7 @@
 #endif
 #include "city.h"
 #include "actor.h"
+#include "rooms.h"
 struct Palette { V3 c[8]; float glow = 0; };       // glow lights slot 7
 struct Inst { V3 p; float yaw; V3 col; float kind; };  // traffic
 struct FxVtx { V3 p; uint32_t c; V2 uv; };
@@ -38,7 +39,10 @@ struct Renderer {
     bool project(V3 p, V2& out) const;              // false when behind the camera
     bool visible(V3 lo, V3 hi, const M4& m) const;
     int drawCalls = 0;
+    int room = -1; V3 roomLight{1,1,1};             // the inside we are in, and the lamp light on the player
+    void thing(int kind, const M4& at, V3 light, float glow = 0) { things.push_back({kind, at, light, glow}); }
 private:
+    struct ThingDraw { int kind; M4 at; V3 light; float glow; }; std::vector<ThingDraw> things; GLuint pRoom = 0, pRoomD = 0, roomVao[PLACE_N] = {}, roomVbo[PLACE_N] = {}, thingVao = 0; int roomTime[PLACE_N]; void drawRoom(bool depth);
     struct BodyDraw { int kind; float skin[J_COUNT * 16]; Palette pal; V3 pos; };
     struct UiVtx { V2 p, uv; uint32_t c; }; struct UiCmd { int first, count; float clip[4]; bool clipped; };
     std::vector<BodyDraw> bodies; std::vector<Inst> insts; std::vector<FxVtx> fxA, fxG; std::vector<UiVtx> ui; std::vector<UiCmd> cmds;

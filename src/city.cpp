@@ -1,6 +1,6 @@
 // New Manhattan: a generated harbour city. Everything solid is an axis-aligned box, which keeps
 // ray casts and collision cheap enough to run several times per frame on an A8.
-#include "city.h"
+#include "rooms.h"
 City city;
 
 // Materials understood by the city shader.
@@ -232,6 +232,17 @@ void City::build() {
     }
     landmarks.insert(landmarks.begin(), spireRoof); std::swap(landmarks[1], landmarks[2]); landmarks.push_back({-330 + 2*165 + 1.f, 45, SHORE - 16.5f});
     landmarks.push_back({-HALF + 3*PITCH + PITCH/2, 6.6f, -HALF + 3*PITCH + PITCH/2}); landmarks.push_back({HALF - 3, 11.2f, -3*PITCH}); landmarks.push_back({-HALF + 9*PITCH + PITCH/2, 1.f, -HALF + 2*PITCH + PITCH/2}); stamp.assign(boxes.size(), 0);
+    v0 = verts.size(); begin(); streetDoors(); end(v0);
+}
+void City::streetDoors() { // for every place, the best building front nearby: solid behind, open pavement ahead, a road beyond
+    static const V3 paint[] = {{.20f,.34f,.30f},{.34f,.37f,.40f},{.46f,.22f,.17f},{.62f,.58f,.48f},{.24f,.30f,.44f},{.16f,.17f,.20f},{.52f,.53f,.52f},{.36f,.28f,.20f},{.14f,.13f,.15f},{.30f,.31f,.33f}};
+    for (int k = 0; k < PLACE_N; k++) {
+        V2 q = PLACES[k].near; float bd = 1e9f; Door best{{q.x, .18f, q.y}, {0,0,1}}; for (const Lot& l : lots) for (int s = 0; s < 4; s++) {
+            if (l.top != (k == PL_OFFICE)) continue; V3 o = yawDir(s * PI / 2), c{(l.lo.x + l.hi.x) / 2, .18f, (l.lo.z + l.hi.z) / 2}, f = c + V3{o.x * (l.hi.x - l.lo.x) / 2, 0, o.z * (l.hi.z - l.lo.z) / 2}, a = f + o * 1.5f; float d = hypotf(f.x - q.x, f.z - q.y); if (d >= bd) continue;
+            bool ok = floorAt(f + o * (k == PL_OFFICE ? 13.f : 9.f) + V3{0,.5f,0}) < .1f && ray(a + V3{0,1.2f,0}, o, 8).box < 0 && ray(a + V3{0,1.2f,0}, -o, 3).t < 1.8f; for (const Door& e : doors) ok = ok && len(e.at - a) > 30; if (ok) { bd = d; best = {a, o}; } }
+        doors.push_back(best); V3 o = best.out, x = cross({0,1,0}, o), f = best.at - o * 1.5f; auto slab = [&](float x0, float x1, float y0, float y1, float d0, float d1, V3 col, int mat) { V3 a = f + x * x0 + o * d0, b = f + x * x1 + o * d1; box({std::min(a.x, b.x), y0, std::min(a.z, b.z)}, {std::max(a.x, b.x), y1, std::max(a.z, b.z)}, col, mat, 0, col, true); };
+        V3 c = paint[k], stone{.60f,.57f,.52f}, dark{.13f,.13f,.14f}; slab(-1.05f, -.72f, .18f, 2.75f, 0, .22f, stone, M_FLAT); slab(.72f, 1.05f, .18f, 2.75f, 0, .22f, stone, M_FLAT); slab(-1.05f, 1.05f, 2.50f, 2.85f, 0, .24f, stone, M_FLAT); slab(-.72f, .72f, .18f, 2.5f, 0, .06f, c, M_FLAT); for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) slab(-.58f + j * .62f, -.04f + j * .62f, .45f + i * .98f, 1.25f + i * .98f, .06f, .09f, c * .82f, M_FLAT); slab(.52f, .60f, 1.10f, 1.22f, .06f, .16f, {.70f,.60f,.36f}, M_FLAT);
+        slab(-1.2f, 1.2f, .18f, .30f, 0, .75f, stone * .9f, M_FLAT); slab(-1.35f, 1.35f, 2.95f, 3.07f, 0, 1.15f, c * .8f, M_FLAT); slab(-.20f, .20f, 2.88f, 2.95f, .35f, .75f, {1.f,.84f,.56f}, M_GLOW); slab(1.25f, 1.75f, 1.35f, 2.05f, 0, .05f, dark, M_FLAT); slab(1.30f, 1.70f, 1.40f, 2.00f, .05f, .06f, {.80f,.77f,.68f}, M_FLAT); }
 }
 Hit City::ray(V3 o, V3 d, float maxT, bool anchorsOnly) const {
     Hit h; h.t = maxT; ++tick;

@@ -16,14 +16,16 @@ struct City {
     std::vector<Lot> lots;
     std::vector<V3> perches;                        // clear standing spots on roofs
     V3 spireRoof; std::vector<V3> landmarks;
-    void build();
+    void build(); int addBox(V3 lo, V3 hi) { solid(lo, hi, false); return int(boxes.size()) - 1; }
+    struct Door { V3 at, out; }; std::vector<Door> doors;   // street doors, one for each place with an inside
+    mutable std::vector<uint32_t> stamp;
     Hit ray(V3 o, V3 d, float maxT, bool anchorsOnly = false) const;
     template <class F> void near(V3 lo, V3 hi, F f) const;   // f(const Box&, index)
     float floorAt(V3 p) const;                      // highest surface at or below p
     bool sees(V3 a, V3 b) const { V3 d = b - a; float l = len(d); return l < .01f || ray(a, d / l, l).box < 0; }
 private:
     static constexpr float CELL = 21; static constexpr int GN = 54;
-    std::vector<int> grid[GN * GN]; mutable std::vector<uint32_t> stamp; mutable uint32_t tick = 0;
+    std::vector<int> grid[GN * GN]; mutable uint32_t tick = 0;
     static int gi(float v) { return std::clamp(int((v + GN * CELL / 2) / CELL), 0, GN - 1); }
     bool round = false, fine = false; void solid(V3 lo, V3 hi, bool anchor);
     void quad(V3 a, V3 b, V3 c, V3 d, V3 n, V3 col, V2 uv, int mat, int seed);
@@ -31,7 +33,7 @@ private:
     void tube(V3 base, float r0, float r1, float h, int sides, V3 col, int mat);
     void blob(V3 c, float r, float squash, V3 col, Rng& g);
     void building(float x0, float z0, float x1, float z1, float h, Rng& g);
-    void roofKit(V3 lo, V3 hi, Rng& g);
+    void streetDoors(); void roofKit(V3 lo, V3 hi, Rng& g);
 };
 template <class F> void City::near(V3 lo, V3 hi, F f) const {
     ++tick;
