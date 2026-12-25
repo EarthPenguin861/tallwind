@@ -4,9 +4,16 @@
 #import <AVFoundation/AVFoundation.h>
 #import <OpenGLES/ES3/gl.h>
 #import <QuartzCore/QuartzCore.h>
+#include <atomic>
+#include <functional>
+#include <map>
+#include <queue>
+#include <string>
+#include <vector>
+#define private public // the self-test looks inside the game, like the playtester on the Pi
 #include "../src/game.h"
 #include "../src/playtest.h"
-#include <atomic>
+#undef private
 
 static BOOL gPlain; // no saved game is read or written while testing
 static NSString *testDir() { NSString *d = [NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"selftest"]; [NSFileManager.defaultManager createDirectoryAtPath:d withIntermediateDirectories:YES attributes:nil error:nil]; return d; }
