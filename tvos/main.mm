@@ -5,8 +5,14 @@
 #import <OpenGLES/ES3/gl.h>
 #import <QuartzCore/QuartzCore.h>
 #include "../src/game.h"
+#include "../src/playtest.h"
+#include <atomic>
 
-std::string platformLoad() { NSString *s = [NSUserDefaults.standardUserDefaults stringForKey:@"save"]; return s ? std::string(s.UTF8String) : std::string(); }
+static BOOL gPlain; // no saved game is read or written while testing
+static NSString *testDir() { NSString *d = [NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"selftest"]; [NSFileManager.defaultManager createDirectoryAtPath:d withIntermediateDirectories:YES attributes:nil error:nil]; return d; }
+static void testSay(const std::string &s) { NSLog(@"Tallwind test: %s", s.c_str()); if (FILE *f = fopen([testDir() stringByAppendingPathComponent:@"report.txt"].UTF8String, "a")) { fprintf(f, "%s\n", s.c_str()); fclose(f); } }
+std::string platformLoad() { if (gPlain) return std::string(); NSString *s = [NSUserDefaults.standardUserDefaults stringForKey:@"save"]; return s ? std::string(s.UTF8String) : std::string(); }
+static BOOL gTest; static std::atomic<bool> gBusy{false}; static float gLoud; // started with -selftest: plays the shared playtest, then photographs fixed views, then measures speed
 static BOOL gMeasure; // started with -measure: plays by itself, shows its speed, and leaves the saved game alone
 void platformSave(const std::string &d) { if (!gMeasure) [NSUserDefaults.standardUserDefaults setObject:[NSString stringWithUTF8String:d.c_str()] forKey:@"save"]; }
 std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundle.resourcePath.UTF8String) + "/" + n; }
@@ -41,7 +47,7 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     if (!gfx.init(_w, _h, 1280.f / _w)) NSLog(@"Tallwind: framebuffer incomplete");
     gfx.target = _fb; gfx.res = .85f; game.init(); _ready = _active = YES;
     NSLog(@"Tallwind: %dx%d, %s", _w, _h, glGetString(GL_RENDERER));
-    [self startAudio];
+    if (gTest) [self selfTest]; else [self startAudio];
     _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick:)]; _link.preferredFramesPerSecond = 60;
     [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
     NSNotificationCenter *n = NSNotificationCenter.defaultCenter;
@@ -49,20 +55,29 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     [n addObserver:self selector:@selector(resume) name:UIApplicationDidBecomeActiveNotification object:nil];
     [n addObserver:self selector:@selector(startAudio) name:AVAudioEngineConfigurationChangeNotification object:nil];
 }
+- (void)selfTest {
+    float voice = gVoiceVol, sfxs = gSfxVol, tune = gMusicVol; gVoiceVol = gSfxVol = gMusicVol = 0; remove([testDir() stringByAppendingPathComponent:@"report.txt"].UTF8String); testSay(playtest::fmt("start %dx%d %s", _w, _h, (const char *)glGetString(GL_RENDERER)));
+    float res = gfx.res; gfx.res = 1; std::vector<uint8_t> px(size_t(_w) * _h * 4);
+    for (int i = 0; i < playtest::PICS; i++) { std::string n = playtest::picture(i); game.draw(); glBindFramebuffer(GL_FRAMEBUFFER, _fb); glReadPixels(0, 0, _w, _h, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); GLenum e = glGetError(); if (FILE *f = fopen([testDir() stringByAppendingPathComponent:[NSString stringWithFormat:@"%s.ppm", n.c_str()]].UTF8String, "wb")) { fprintf(f, "P6\n%d %d\n255\n", _w, _h); std::vector<uint8_t> row(size_t(_w) * 3); for (int y = _h - 1; y >= 0; y--) { for (int x = 0; x < _w; x++) memcpy(&row[x * 3], &px[(size_t(y) * _w + x) * 4], 3); fwrite(row.data(), 1, row.size(), f); } fclose(f); } testSay(playtest::fmt("picture %s, GL error %x", n.c_str(), e)); }
+    gfx.res = res; gBusy = true; NSTimeInterval began = NSDate.timeIntervalSinceReferenceDate;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ // the rules of the game, as fast as they will go, with nothing drawn
+        playtest::feel(testSay); playtest::turns(testSay); int done = playtest::story(testSay, 0, int(CHAPTERS.size())); testSay(playtest::fmt("story %d of %d chapters", done, int(CHAPTERS.size()))); testSay(playtest::fmt("time logic took %.0f s", NSDate.timeIntervalSinceReferenceDate - began));
+        dispatch_async(dispatch_get_main_queue(), ^{ gVoiceVol = voice; gSfxVol = sfxs; gMusicVol = tune; gBusy = false; self->_last = 0; [self startAudio]; testSay(playtest::fmt("sound engine %s", self->_audio.isRunning ? "running" : "NOT RUNNING")); }); });
+}
 - (void)startAudio {
     if (!_audio) {
         [AVAudioSession.sharedInstance setCategory:AVAudioSessionCategoryAmbient error:nil]; [AVAudioSession.sharedInstance setActive:YES error:nil];
         _audio = [AVAudioEngine new]; AVAudioFormat *f = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:44100 channels:2];
         _source = [[AVAudioSourceNode alloc] initWithFormat:f renderBlock:^OSStatus(BOOL *, const AudioTimeStamp *, AVAudioFrameCount count, AudioBufferList *out) {
             static float mix[8192]; float *l = (float *)out->mBuffers[0].mData, *r = (float *)out->mBuffers[out->mNumberBuffers > 1 ? 1 : 0].mData;
-            for (AVAudioFrameCount at = 0; at < count;) { int n = (int)MIN(count - at, 4096u); audioMix(mix, n); for (int i = 0; i < n; i++) { l[at + i] = mix[i * 2]; r[at + i] = mix[i * 2 + 1]; } at += n; }
+            for (AVAudioFrameCount at = 0; at < count;) { int n = (int)MIN(count - at, 4096u); audioMix(mix, n); if (gTest) for (int i = 0; i < n * 2; i++) gLoud = MAX(gLoud, fabsf(mix[i])); for (int i = 0; i < n; i++) { l[at + i] = mix[i * 2]; r[at + i] = mix[i * 2 + 1]; } at += n; }
             return noErr; }];
         [_audio attachNode:_source]; [_audio connect:_source to:_audio.mainMixerNode format:f];
     }
     NSError *e = nil; if (!_audio.isRunning && ![_audio startAndReturnError:&e]) NSLog(@"Tallwind: no sound: %@", e);
 }
-- (void)pause { if (!_ready) return; _active = NO; _link.paused = YES; if (game.screen == Screen::Play) { game.screen = Screen::Pause; game.menu = 0; } game.save(); [_audio pause]; glFinish(); }
-- (void)resume { if (!_ready) return; _active = YES; _last = 0; _link.paused = NO; [self startAudio]; }
+- (void)pause { if (!_ready) return; _active = NO; _link.paused = YES; if (gBusy) { testSay("note: something is in front of the game"); return; } if (game.screen == Screen::Play) { game.screen = Screen::Pause; game.menu = 0; } game.save(); [_audio pause]; glFinish(); }
+- (void)resume { if (!_ready) return; _active = YES; _last = 0; _link.paused = NO; if (!gBusy) [self startAudio]; }
 - (Pad)readPad {
     Pad p; GCExtendedGamepad *g = nil; GCMicroGamepad *m = nil;
     for (GCController *c in GCController.controllers) { if (c.extendedGamepad) { if (!g || c == GCController.current) g = c.extendedGamepad; } else if (c.microGamepad) m = c.microGamepad; }
@@ -76,11 +91,12 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     return p;
 }
 - (void)tick:(CADisplayLink *)link {
-    if (!_active) return;
+    if (!_active || gBusy) return;
     CFTimeInterval now = link.timestamp; float dt = _last > 0 ? (float)(now - _last) : 1 / 60.f; _last = now; dt = clampf(dt, 1 / 120.f, 1 / 15.f);
     [EAGLContext setCurrentContext:_gl];
+    static const int spots[] = {0, 2, 3, 5, 6}; static double shown = 0; static int spot = -1; if (gTest) { shown += dt; int at = MIN(int(shown / 12), 5); if (at != spot) { spot = at; if (at < 5) { playtest::picture(spots[at]); game.screen = Screen::Play; } else { testSay("finished"); gTest = NO; } } }
     Pad pad = gMeasure ? Pad() : [self readPad]; CFTimeInterval began = CACurrentMediaTime();
-    if (gMeasure) { static double t = 0; t += dt; bool tap = fmod(t, .8) < .15; if (game.screen != Screen::Play) pad.a = tap; else { game.tut = 99; pad.ly = 1; pad.r2 = t > 6; pad.a = game.p.move == Move::Ground && tap; } }
+    if (gMeasure) { static double t = 0; t += dt; bool tap = fmod(t, .8) < .15; if (game.screen != Screen::Play) pad.a = tap; else { game.tut = 99; pad.ly = 1; pad.r2 = t > 6 && !(game.p.move != Move::Swing && !game.p.released); pad.a = game.p.move == Move::Ground && tap; } }
     game.frame(pad, dt); BOOL title = game.screen == Screen::Title; if (self.controllerUserInteractionEnabled != title) self.controllerUserInteractionEnabled = title;
     game.draw();
     GLenum gone = GL_COLOR_ATTACHMENT0; (void)gone; glBindRenderbuffer(GL_RENDERBUFFER, _rb); [_gl presentRenderbuffer:GL_RENDERBUFFER];
@@ -88,6 +104,7 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     _cpu += CACurrentMediaTime() - began; _work += dt; if (++_frames < (_half ? 30 : 45)) return;
     double avg = _work / _frames, want = _half ? 1 / 30.0 : 1 / 60.0, cpu = _cpu / _frames * 1000; _work = _cpu = 0; _frames = 0;
     if (gMeasure) { char s[96]; snprintf(s, 96, "%.1f fps, picture %d%%, code %.1f ms, %d draws", 1 / avg, int(gfx.res * 100 + .5f), cpu, gfx.drawCalls); game.meter = s; }
+    if (gTest) { testSay(playtest::fmt("speed place %d: %.1f fps, picture %d%%, code %.1f ms, %d draws, loudest sound %.2f", spot, 1 / avg, int(gfx.res * 100 + .5f), cpu, gfx.drawCalls, gLoud)); gLoud = 0; }
     if (avg > want * 1.08) { _good = 0; if (gfx.res > .56f) gfx.res = MAX(.55f, gfx.res - .08f); else if (!_half) { _half = YES; gfx.res = .85f; _link.preferredFramesPerSecond = 30; } }
     else if (++_good > 6 && gfx.res < 1) { gfx.res = MIN(1.f, gfx.res + .04f); _good = 0; }
     static int n = 0; if (++n % 12 == 1) NSLog(@"Tallwind: %.1f fps, scale %.2f, %d calls", 1 / avg, gfx.res, gfx.drawCalls);
@@ -99,7 +116,7 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
 @end
 @implementation AppDelegate
 - (BOOL)application:(UIApplication *)app didFinishLaunchingWithOptions:(NSDictionary *)o {
-    gMeasure = [NSProcessInfo.processInfo.arguments containsObject:@"-measure"]; app.idleTimerDisabled = YES; self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds]; self.window.rootViewController = [PlayController new]; [self.window makeKeyAndVisible]; return YES;
+    gTest = [NSProcessInfo.processInfo.arguments containsObject:@"-selftest"]; gMeasure = gTest || [NSProcessInfo.processInfo.arguments containsObject:@"-measure"]; gPlain = gMeasure; app.idleTimerDisabled = YES; self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds]; self.window.rootViewController = [PlayController new]; [self.window makeKeyAndVisible]; return YES;
 }
 @end
 int main(int argc, char *argv[]) { @autoreleasepool { return UIApplicationMain(argc, argv, nil, NSStringFromClass(AppDelegate.class)); } }
