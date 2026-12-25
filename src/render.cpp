@@ -1,0 +1,226 @@
+#include "render.h"
+#include "shaders.h"
+#include "font_data.h"
+Renderer gfx;
+const TimeOfDay TIMES[4] = {
+    {"Afternoon", {-.55f,.52f,.65f}, {2.1f,1.72f,1.15f}, {.06f,.34f,.72f}, {.92f,.80f,.60f}, {.50f,.52f,.76f}, .0011f, 0, 1.10f},
+    {"Midday",    {.38f,.84f,.40f},  {1.95f,1.9f,1.7f}, {.04f,.36f,.86f}, {.55f,.82f,.95f}, {.52f,.62f,.84f}, .0008f, 0, 1.08f},
+    {"Sunset",    {-.80f,.21f,.56f}, {2.3f,1.05f,.42f}, {.20f,.10f,.42f}, {1.05f,.42f,.30f}, {.46f,.30f,.60f}, .0014f, .55f, 1.10f},
+    {"Night",     {.50f,.62f,-.60f}, {.20f,.28f,.50f},  {.015f,.016f,.08f},{.07f,.09f,.24f},{.075f,.08f,.21f}, .0013f, 1, 2.3f},
+};
+static bool skip(char c) {
+#ifdef __APPLE__
+    (void)c; return false;
+#else
+    static const char* s = getenv("TW_SKIP"); return s && strchr(s, c); // benchmark switches
+#endif
+}
+static GLuint compile(const std::string& vs, const std::string& fs) {
+    GLuint p = glCreateProgram();
+    for (int i = 0; i < 2; i++) {
+        GLuint s = glCreateShader(i ? GL_FRAGMENT_SHADER : GL_VERTEX_SHADER); std::string src = GL_HEAD + (i ? fs : vs); const char* c = src.c_str();
+        glShaderSource(s, 1, &c, nullptr); glCompileShader(s); GLint ok; glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
+        if (!ok) { char log[2048]; glGetShaderInfoLog(s, 2048, nullptr, log); fprintf(stderr, "shader error: %s\n%.200s\n", log, c); }
+        glAttachShader(p, s); glDeleteShader(s);
+    }
+    glLinkProgram(p); GLint ok; glGetProgramiv(p, GL_LINK_STATUS, &ok);
+    if (!ok) { char log[2048]; glGetProgramInfoLog(p, 2048, nullptr, log); fprintf(stderr, "link error: %s\n", log); }
+    return p;
+}
+static GLint loc(GLuint p, const char* n) { return glGetUniformLocation(p, n); }
+static void u3(GLuint p, const char* n, V3 v) { glUniform3f(loc(p, n), v.x, v.y, v.z); }
+static void um(GLuint p, const char* n, const M4& m) { glUniformMatrix4fv(loc(p, n), 1, GL_FALSE, m.m); }
+static void attr(int i, int n, GLenum t, bool nrm, int stride, size_t off) { glEnableVertexAttribArray(i); glVertexAttribPointer(i, n, t, nrm, stride, (void*)off); }
+static GLuint texture(int w, int h, GLint ifmt, GLenum fmt, GLenum type, const void* d, GLint filter, GLint wrap) {
+    GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t); glTexImage2D(GL_TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, d);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap); return t;
+}
+constexpr int FAR_RES = 2048, NEAR_RES = 1024;
+static void shadowTarget(int res, GLuint& fbo, GLuint& tex) {
+    tex = texture(res, res, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr, GL_LINEAR, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    glGenFramebuffers(1, &fbo); glBindFramebuffer(GL_FRAMEBUFFER, fbo); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, tex, 0);
+    GLenum none = GL_NONE; glDrawBuffers(1, &none); glReadBuffer(GL_NONE);
+}
+static void colorTarget(int w, int h, GLuint& fbo, GLuint& tex) {
+    tex = texture(w, h, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, nullptr, GL_LINEAR, GL_CLAMP_TO_EDGE);
+    glGenFramebuffers(1, &fbo); glBindFramebuffer(GL_FRAMEBUFFER, fbo); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+}
+bool Renderer::init(int ow, int oh, float scale) {
+    outW = ow; outH = oh; w = int(ow * scale) & ~7; h = int(oh * scale) & ~7;
+    std::string L = GL_LIT;
+    pWall = compile(CITY_V, "#define WALL\n" + L + CITY_F); pCity = compile(CITY_V, L + CITY_F); pCityD = compile(DEPTH_V, DEPTH_F); pBody = compile(BODY_V, L + BODY_F); pBodyD = compile(BODYD_V, DEPTH_F);
+    pHull = compile(HULL_V, HULL_F); pCarH = compile(CARH_V, HULL_F); pCar = compile(CAR_V, L + BODY_F); pCarD = compile(CARD_V, DEPTH_F); pWater = compile(WATER_V, L + WATER_F); pSky = compile(FULL_V, L + SKY_F);
+    pFx = compile(FX_V, FX_F); pUi = compile(UI_V, UI_F); pPost = compile(FULL_V, POST_F); pDown = compile(FULL_V, DOWN_F); pBlur = compile(FULL_V, BLUR_F);
+    { // tiling fractal noise in two channels
+        const int N = 256; std::vector<uint8_t> px(N * N * 2); Rng g{77};
+        for (int ch = 0; ch < 2; ch++) {
+            std::vector<float> sum(N * N, 0); float amp = .5f, tot = 0;
+            for (int cells = 4; cells <= 128; cells *= 2, amp *= .55f) {
+                std::vector<float> lat(cells * cells); for (float& v : lat) v = g.f(); tot += amp;
+                for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
+                    float fx = float(x) * cells / N, fy = float(y) * cells / N; int ix = int(fx), iy = int(fy); float tx = smooth(0, 1, fx - ix), ty = smooth(0, 1, fy - iy);
+                    auto l = [&](int a, int b) { return lat[(b % cells) * cells + a % cells]; };
+                    sum[y * N + x] += amp * mixf(mixf(l(ix, iy), l(ix + 1, iy), tx), mixf(l(ix, iy + 1), l(ix + 1, iy + 1), tx), ty);
+                }
+            }
+            for (int i = 0; i < N * N; i++) px[i * 2 + ch] = uint8_t(::sat((sum[i] / tot - .5f) * 1.7f + .5f) * 255);
+        }
+        noise = texture(N, N, GL_RG8, GL_RG, GL_UNSIGNED_BYTE, px.data(), GL_LINEAR_MIPMAP_LINEAR, GL_REPEAT); glGenerateMipmap(GL_TEXTURE_2D);
+    }
+    { std::vector<uint8_t> px; px.reserve(FONT_W * FONT_H); for (size_t i = 0; i < sizeof FONT_RLE; i += 2) px.insert(px.end(), FONT_RLE[i], FONT_RLE[i + 1]);
+      glPixelStorei(GL_UNPACK_ALIGNMENT, 1); fontTex = texture(FONT_W, FONT_H, GL_R8, GL_RED, GL_UNSIGNED_BYTE, px.data(), GL_LINEAR_MIPMAP_LINEAR, GL_CLAMP_TO_EDGE); glGenerateMipmap(GL_TEXTURE_2D); }
+    auto buf = [](GLenum t, const void* d, size_t n) { GLuint b; glGenBuffers(1, &b); glBindBuffer(t, b); glBufferData(t, GLsizeiptr(n), d, GL_STATIC_DRAW); return b; };
+    auto vao = [] { GLuint v; glGenVertexArrays(1, &v); glBindVertexArray(v); return v; };
+    cityVao = vao(); cityVbo = buf(GL_ARRAY_BUFFER, city.verts.data(), city.verts.size() * sizeof(Vtx)); cityIbo = buf(GL_ELEMENT_ARRAY_BUFFER, city.idx.data(), city.idx.size() * 4);
+    int S = sizeof(Vtx); attr(0, 3, GL_FLOAT, false, S, 0); attr(1, 4, GL_BYTE, true, S, 12); attr(2, 4, GL_UNSIGNED_BYTE, true, S, 16); attr(3, 2, GL_FLOAT, false, S, 20); attr(4, 4, GL_UNSIGNED_BYTE, false, S, 28);
+    for (int k = 0; k < BODY_COUNT; k++) {
+        std::vector<BodyVtx> v; std::vector<uint16_t> ix; buildBody(BodyKind(k), v, ix); bodyN[k] = int(ix.size());
+        bodyVao[k] = vao(); buf(GL_ARRAY_BUFFER, v.data(), v.size() * sizeof(BodyVtx)); buf(GL_ELEMENT_ARRAY_BUFFER, ix.data(), ix.size() * 2);
+        attr(0, 3, GL_FLOAT, false, sizeof(BodyVtx), 0); attr(1, 4, GL_BYTE, true, sizeof(BodyVtx), 12); glEnableVertexAttribArray(2); glVertexAttribIPointer(2, 4, GL_UNSIGNED_BYTE, sizeof(BodyVtx), (void*)16);
+    }
+    { // one car: a lofted profile along z. Alpha marks body paint (.2), glass (.5), trim (.7), lamps (1)
+        struct CV { V3 p; uint32_t n, c; }; std::vector<CV> v;
+        auto quad = [&](V3 a, V3 b, V3 c, V3 d, V3 col, float al, V3 out) { V3 n = norm(cross(b - a, d - a)); if (dot(n, out) < 0) { std::swap(b, d); n = -n; } for (V3 p : {a, b, c, a, c, d}) v.push_back({p, snorm(n), rgba(col, al)}); };
+        float z[] = {-2.2f,-2.05f,-1.5f,-.95f,.45f,1.15f,2.05f,2.2f}, y[] = {.62f,.95f,1.f,1.48f,1.5f,.98f,.85f,.6f}, wx[] = {.80f,.88f,.90f,.70f,.70f,.90f,.86f,.76f};
+        V3 g{.05f,.07f,.08f};
+        for (int i = 0; i < 7; i++) {
+            bool gl = i == 2 || i == 4; V3 a{-wx[i],y[i],z[i]}, b{wx[i],y[i],z[i]}, c{wx[i+1],y[i+1],z[i+1]}, d{-wx[i+1],y[i+1],z[i+1]}; quad(a, b, c, d, g, gl ? .5f : .2f, {0, 1, i < 1 ? -1.f : i > 5 ? 1.f : 0});
+            for (int s = -1; s <= 1; s += 2) { float m0 = std::min(y[i], .98f), m1 = std::min(y[i+1], .98f), x0 = i == 3 || i == 4 ? .9f : wx[i], x1 = i == 2 || i == 3 ? .9f : wx[i+1];
+                quad({s*x0,.28f,z[i]}, {s*x1,.28f,z[i+1]}, {s*x1,m1,z[i+1]}, {s*x0,m0,z[i]}, g, .2f, {float(s),0,0});
+                if (i >= 2 && i <= 4) quad({s*x0,m0,z[i]}, {s*x1,m1,z[i+1]}, {s*wx[i+1],y[i+1],z[i+1]}, {s*wx[i],y[i],z[i]}, g, .5f, {float(s),.2f,0}); }
+        }
+        for (int e = -1; e <= 1; e += 2) { float zz = 2.2f * e; quad({-.8f,.28f,zz}, {.8f,.28f,zz}, {.8f,.62f,zz}, {-.8f,.62f,zz}, {.1f,.1f,.1f}, .7f, {0,0,float(e)});
+            for (int s = -1; s <= 1; s += 2) quad({s*.72f,.50f,zz+.01f*e}, {s*.42f,.50f,zz+.01f*e}, {s*.42f,.64f,zz+.01f*e}, {s*.72f,.64f,zz+.01f*e}, e > 0 ? V3{1,.93f,.75f} : V3{.9f,.08f,.04f}, 1, {0,0,float(e)});
+            for (int s = -1; s <= 1; s += 2) for (int q = 0; q < 8; q++) { float a0 = q*PI/4, a1 = (q+1)*PI/4; V3 c{s*.86f,.33f,e*1.35f}; V3 p{0,sinf(a0)*.33f,cosf(a0)*.33f}, r{0,sinf(a1)*.33f,cosf(a1)*.33f}, o{s*.07f,0,0};
+                quad(c+o, c+o+p, c+o+r, c+o, {.04f,.04f,.04f}, .7f, {float(s),0,0}); quad(c-o+p, c+o+p, c+o+r, c-o+r, {.03f,.03f,.03f}, .7f, p + r); } }
+        carN = int(v.size()); instVao = vao(); buf(GL_ARRAY_BUFFER, v.data(), v.size() * sizeof(CV)); attr(0, 3, GL_FLOAT, false, 20, 0); attr(1, 4, GL_BYTE, true, 20, 12); attr(2, 4, GL_UNSIGNED_BYTE, true, 20, 16);
+        glGenBuffers(1, &instVbo); glBindBuffer(GL_ARRAY_BUFFER, instVbo); attr(5, 4, GL_FLOAT, false, sizeof(Inst), 0); attr(6, 4, GL_FLOAT, false, sizeof(Inst), 16); glVertexAttribDivisor(5, 1); glVertexAttribDivisor(6, 1);
+    }
+    fxVao = vao(); glGenBuffers(1, &fxVbo); glBindBuffer(GL_ARRAY_BUFFER, fxVbo); attr(0, 3, GL_FLOAT, false, 24, 0); attr(1, 4, GL_UNSIGNED_BYTE, true, 24, 12); attr(2, 2, GL_FLOAT, false, 24, 16);
+    uiVao = vao(); glGenBuffers(1, &uiVbo); glBindBuffer(GL_ARRAY_BUFFER, uiVbo); attr(0, 2, GL_FLOAT, false, 20, 0); attr(1, 2, GL_FLOAT, false, 20, 8); attr(2, 4, GL_UNSIGNED_BYTE, true, 20, 16);
+    emptyVao = vao(); glBindVertexArray(0);
+    shadowTarget(FAR_RES, farFbo, farTex); shadowTarget(NEAR_RES, nearFbo, nearTex); colorTarget(w, h, fbo, tex);
+    for (int i = 0; i < 2; i++) colorTarget(w / 4, h / 4, bloomFbo[i], bloomTex[i]);
+    GLint ms = 0; glGetIntegerv(GL_MAX_SAMPLES, &ms); ms = std::min(ms, skip('m') ? 0 : 4);
+    glGenFramebuffers(1, &msFbo); glBindFramebuffer(GL_FRAMEBUFFER, msFbo);
+    glGenRenderbuffers(1, &msCol); glBindRenderbuffer(GL_RENDERBUFFER, msCol); glRenderbufferStorageMultisample(GL_RENDERBUFFER, ms, GL_RGBA8, w, h); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, msCol);
+    glGenRenderbuffers(1, &msDep); glBindRenderbuffer(GL_RENDERBUFFER, msDep); glRenderbufferStorageMultisample(GL_RENDERBUFFER, ms, GL_DEPTH_COMPONENT24, w, h); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, msDep);
+    bool ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE; GLenum e = glGetError(); if (e) fprintf(stderr, "gl init error %x\n", e);
+    return ok;
+}
+void Renderer::upload(GLuint vbo, const void* d, size_t n) { glBindBuffer(GL_ARRAY_BUFFER, vbo); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(n), d, GL_STREAM_DRAW); }
+void Renderer::begin(V3 f) { focus = f; bodies.clear(); insts.clear(); fxA.clear(); fxG.clear(); ui.clear(); cmds.clear(); cmds.push_back({0, 0, {}, false}); drawCalls = 0;
+    cam.f = norm(cam.at - cam.eye); cam.r = norm(cross(cam.f, cam.up)); cam.u = cross(cam.r, cam.f); cam.view = lookAt(cam.eye, cam.at, cam.up); cam.proj = perspective(cam.fov, 16.f / 9, .15f, 3000); cam.vp = cam.proj * cam.view; }
+void Renderer::body(BodyKind k, const Rig& r, const Palette& p) {
+    BodyDraw d; d.kind = k; memcpy(d.skin, r.skin, sizeof d.skin); d.pal = p; d.pos = r.pos; for (V3& c : d.pal.c) c = c * c; bodies.push_back(d);
+}
+bool Renderer::visible(V3 lo, V3 hi, const M4& m) const {
+    const float* a = m.m;
+    for (int i = 0; i < 6; i++) { float s = i & 1 ? -1.f : 1.f; int r = i >> 1; V3 n{a[3]+s*a[r], a[7]+s*a[4+r], a[11]+s*a[8+r]}; float d = a[15]+s*a[12+r];
+        if (n.x*(n.x>0?hi.x:lo.x) + n.y*(n.y>0?hi.y:lo.y) + n.z*(n.z>0?hi.z:lo.z) + d < 0) return false; }
+    return true;
+}
+void Renderer::drawCity(const M4& vp, int part) { // part 0: everything, 1: window walls, 2: the rest; nearest blocks first
+    static std::vector<std::pair<float, int>> order; order.clear();
+    for (size_t i = 0; i < city.chunks.size(); i++) { const Chunk& c = city.chunks[i]; if (!visible(c.lo, c.hi, vp)) continue; V3 q{clampf(cam.eye.x, c.lo.x, c.hi.x), 0, clampf(cam.eye.z, c.lo.z, c.hi.z)}; order.push_back({part ? len(q - flat(cam.eye)) : 0, int(i)}); }
+    if (part) std::sort(order.begin(), order.end());
+    glBindVertexArray(cityVao);
+    for (auto& o : order) { const Chunk& c = city.chunks[o.second]; int first = part == 2 ? c.first + c.walls : c.first, n = part == 1 ? c.walls : part == 2 ? c.count - c.walls : c.count; if (n) { glDrawElements(GL_TRIANGLES, n, GL_UNSIGNED_INT, (void*)(size_t(first) * 4)); drawCalls++; } }
+}
+void Renderer::drawBodies(GLuint p, bool depth, bool main) {
+    GLint b = loc(p, "uB"), pal = loc(p, "uPal"), gl = loc(p, "uGlow"); int last = -1;
+    for (const BodyDraw& d : bodies) {
+        if (!visible(d.pos - V3{2,1,2}, d.pos + V3{2,4,2}, depth && !main ? nearVp : cam.vp)) continue;
+        if (d.kind != last) glBindVertexArray(bodyVao[last = d.kind]);
+        glUniformMatrix4fv(b, J_COUNT, GL_FALSE, d.skin); if (!depth) { glUniform3fv(pal, 8, &d.pal.c[0].x); glUniform1f(gl, d.pal.glow); }
+        glDrawElements(GL_TRIANGLES, bodyN[d.kind], GL_UNSIGNED_SHORT, nullptr); drawCalls++;
+    }
+}
+void Renderer::drawCars(GLuint) { if (insts.empty()) return; glBindVertexArray(instVao); glDrawArraysInstanced(GL_TRIANGLES, 0, carN, GLsizei(insts.size())); drawCalls++; }
+void Renderer::common(GLuint p) {
+    glUseProgram(p); const TimeOfDay& t = TIMES[timeIndex]; um(p, "uVp", cam.vp); u3(p, "uEye", cam.eye); u3(p, "uSun", norm(t.sun)); u3(p, "uSunCol", t.sunCol); u3(p, "uZen", t.zenith); u3(p, "uHor", t.horizon); u3(p, "uAmb", t.ambient);
+    glUniform1f(loc(p, "uFog"), t.fog); glUniform1f(loc(p, "uLights"), t.lights); glUniform1f(loc(p, "uExp"), t.exposure); glUniform1f(loc(p, "uClock"), clock); glUniform1f(loc(p, "uDot"), 5.f * h / 720); V3 ink = timeIndex == 3 ? V3{.004f,.004f,.012f} : V3{.012f,.010f,.030f}; u3(p, "uInk", ink);
+    um(p, "uFar", farVp); um(p, "uNear", nearVp); glUniform1i(loc(p, "uFarT"), 0); glUniform1i(loc(p, "uNearT"), 1); glUniform1i(loc(p, "uNoise"), 2);
+}
+void Renderer::end() {
+    const int fullW = w, fullH = h; w = std::max(64, int(fullW * res) & ~7); h = std::max(36, int(fullH * res) & ~3);
+    V3 sun = norm(TIMES[timeIndex].sun); GLenum depthAtt = GL_DEPTH_ATTACHMENT;
+    if (!insts.empty()) upload(instVbo, insts.data(), insts.size() * sizeof(Inst));
+    glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE); glDepthFunc(GL_LEQUAL); glDisable(GL_BLEND); glDisable(GL_SCISSOR_TEST); glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
+    glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.5f, 2);
+    if (farTime != timeIndex) { // the sun only moves when the time of day changes, so the city-wide map is drawn once
+        farTime = timeIndex; farVp = ortho(760, 760, 1, 2400) * lookAt(sun * 1200, {}, {0,1,0});
+        glBindFramebuffer(GL_FRAMEBUFFER, farFbo); glViewport(0, 0, FAR_RES, FAR_RES); glClear(GL_DEPTH_BUFFER_BIT); glUseProgram(pCityD); um(pCityD, "uVp", farVp); drawCity(farVp, 0);
+    }
+    if (!skip('n')) { // near map follows the player, snapped to texels so edges do not crawl
+        const float R = 34; M4 v = lookAt(sun * 300, {}, {0,1,0}); V3 q = v.point(focus); float tx = 2 * R / NEAR_RES; q.x = floorf(q.x / tx) * tx; q.y = floorf(q.y / tx) * tx;
+        nearVp = ortho(R, R, -100, 420) * translate({-q.x, -q.y, -q.z - 300}) * v;
+        glBindFramebuffer(GL_FRAMEBUFFER, nearFbo); glViewport(0, 0, NEAR_RES, NEAR_RES); glClear(GL_DEPTH_BUFFER_BIT);
+        glUseProgram(pCityD); um(pCityD, "uVp", nearVp); drawCity(nearVp, 0); glUseProgram(pBodyD); um(pBodyD, "uVp", nearVp); drawBodies(pBodyD, true); glUseProgram(pCarD); um(pCarD, "uVp", nearVp); drawCars(pCarD);
+    }
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    glBindFramebuffer(GL_FRAMEBUFFER, msFbo); glViewport(0, 0, w, h); glClearColor(0, 0, 0, 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    GLuint texs[] = {farTex, nearTex, noise}; for (int i = 0; i < 3; i++) { glActiveTexture(GL_TEXTURE0 + i); glBindTexture(GL_TEXTURE_2D, texs[i]); }
+    common(pBody); drawBodies(pBody, false); common(pCar); drawCars(pCar);
+    glCullFace(GL_FRONT); float px = 2 * tanf(cam.fov / 2) / h * (h / 720.f) * 1.35f; common(pHull); glUniform1f(loc(pHull, "uPx"), px); drawBodies(pHull, true, true); common(pCarH); glUniform1f(loc(pCarH, "uPx"), px); drawCars(pCarH); glCullFace(GL_BACK);
+    if (!skip('c')) { common(pWall); drawCity(cam.vp, 1); common(pCity); drawCity(cam.vp, 2); }
+    glDisable(GL_CULL_FACE); glBindVertexArray(emptyVao); if (!skip('w')) { common(pWater); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); }
+    if (!skip('s')) { common(pSky); u3(pSky, "uF", cam.f); u3(pSky, "uR", cam.r); u3(pSky, "uU", cam.u); float t = tanf(cam.fov / 2); glUniform2f(loc(pSky, "uTan"), t * 16 / 9, t); glDrawArrays(GL_TRIANGLES, 0, 3); } drawCalls += 2;
+    glEnable(GL_BLEND); glDepthMask(GL_FALSE);
+    size_t nA = fxA.size(); fxA.insert(fxA.end(), fxG.begin(), fxG.end());
+    if (!fxA.empty()) { upload(fxVbo, fxA.data(), fxA.size() * sizeof(FxVtx)); glUseProgram(pFx); um(pFx, "uVp", cam.vp); glBindVertexArray(fxVao);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); if (nA) glDrawArrays(GL_TRIANGLES, 0, GLsizei(nA)); glBlendFunc(GL_SRC_ALPHA, GL_ONE); if (fxA.size() > nA) glDrawArrays(GL_TRIANGLES, GLint(nA), GLsizei(fxA.size() - nA)); }
+    glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, msFbo); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo); glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    GLenum inv[] = {GL_COLOR_ATTACHMENT0, depthAtt}; glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 2, inv);
+    glActiveTexture(GL_TEXTURE0); glBindVertexArray(emptyVao); glViewport(0, 0, w / 4, h / 4); float sx = float(w) / fullW, sy = float(h) / fullH;
+    auto pass = [&](GLuint p, GLuint dst, GLuint src, float px, float py) { glBindFramebuffer(GL_FRAMEBUFFER, dst); glUseProgram(p); glBindTexture(GL_TEXTURE_2D, src); glUniform1i(loc(p, "uT"), 0); glUniform2f(loc(p, "uPx"), px, py); glUniform2f(loc(p, "uS"), sx, sy); glDrawArrays(GL_TRIANGLES, 0, 3); };
+    pass(pDown, bloomFbo[0], tex, 1.f / fullW, 1.f / fullH); pass(pBlur, bloomFbo[1], bloomTex[0], 5.f / fullW, 0); pass(pBlur, bloomFbo[0], bloomTex[1], 0, 5.f / fullH);
+    glBindFramebuffer(GL_FRAMEBUFFER, target); glViewport(0, 0, outW, outH); glClear(GL_COLOR_BUFFER_BIT); glUseProgram(pPost); glBindTexture(GL_TEXTURE_2D, tex); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, bloomTex[0]); glActiveTexture(GL_TEXTURE0);
+    glUniform1i(loc(pPost, "uT"), 0); glUniform1i(loc(pPost, "uB"), 1); glUniform1f(loc(pPost, "uBlur"), blur); glUniform2f(loc(pPost, "uS"), sx, sy); glUniform1f(loc(pPost, "uDim"), dim); glUniform1f(loc(pPost, "uSat"), sat); glUniform4f(loc(pPost, "uFlash"), flashCol.x, flashCol.y, flashCol.z, flash); glDrawArrays(GL_TRIANGLES, 0, 3);
+    cmds.back().count = int(ui.size()) - cmds.back().first;
+    if (!ui.empty()) { upload(uiVbo, ui.data(), ui.size() * sizeof(UiVtx)); glBindVertexArray(uiVao); glUseProgram(pUi); glBindTexture(GL_TEXTURE_2D, fontTex); glUniform1i(loc(pUi, "uT"), 0); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        for (const UiCmd& c : cmds) { if (!c.count) continue; if (c.clipped) { float k = outW / 1920.f; glEnable(GL_SCISSOR_TEST); glScissor(int(c.clip[0]*k), int(outH - (c.clip[1]+c.clip[3])*k), int(c.clip[2]*k), int(c.clip[3]*k)); } else glDisable(GL_SCISSOR_TEST); glDrawArrays(GL_TRIANGLES, c.first, c.count); drawCalls++; }
+        glDisable(GL_SCISSOR_TEST); glDisable(GL_BLEND); }
+    glBindVertexArray(0); w = fullW; h = fullH;
+}
+// ---- World effects
+static void fxQuad(std::vector<FxVtx>& v, V3 a, V3 b, V3 c, V3 d, uint32_t ca, uint32_t cb, V2 ta, V2 tb, V2 tc, V2 td) { v.push_back({a,ca,ta}); v.push_back({b,ca,tb}); v.push_back({c,cb,tc}); v.push_back({a,ca,ta}); v.push_back({c,cb,tc}); v.push_back({d,cb,td}); }
+void Renderer::ribbon(V3 a, V3 b, float wa, float wb, V3 col, float aa, float ab, bool glow) {
+    V3 s = norm(cross(b - a, cam.eye - (a + b) * .5f)); fxQuad(glow ? fxG : fxA, a - s * wa, a + s * wa, b + s * wb, b - s * wb, rgba(col, aa), rgba(col, ab), {-.7f,0}, {.7f,0}, {.7f,0}, {-.7f,0});
+}
+void Renderer::sprite(V3 p, float r, V3 col, float a, bool glow, float rot, float st) {
+    V3 x = (cam.r * cosf(rot) + cam.u * sinf(rot)) * r * st, y = (cam.u * cosf(rot) - cam.r * sinf(rot)) * r; uint32_t c = rgba(col, a); fxQuad(glow ? fxG : fxA, p - x - y, p + x - y, p + x + y, p - x + y, c, c, {-1,-1}, {1,-1}, {1,1}, {-1,1});
+}
+void Renderer::ringFx(V3 c, V3 n, float r, float th, V3 col, float a, bool glow) {
+    V3 x = norm(cross(n, fabsf(n.y) > .9f ? V3{1,0,0} : V3{0,1,0})), y = cross(n, x); const int S = 36; uint32_t k = rgba(col, a);
+    for (int i = 0; i < S; i++) { float p = i*2*PI/S, q = (i+1)*2*PI/S; V3 d = x*cosf(p) + y*sinf(p), e = x*cosf(q) + y*sinf(q); fxQuad(glow ? fxG : fxA, c+d*(r-th), c+d*(r+th), c+e*(r+th), c+e*(r-th), k, k, {-.7f,0}, {.7f,0}, {.7f,0}, {-.7f,0}); }
+}
+void Renderer::triFx(V3 a, V3 b, V3 c, V3 col, float al) { uint32_t k = rgba(col, al); fxA.push_back({a,k,{}}); fxA.push_back({b,k,{}}); fxA.push_back({c,k,{}}); }
+bool Renderer::project(V3 p, V2& o) const { V4 c = cam.vp.full(p); if (c.w < .1f) return false; o = {(c.x / c.w + 1) * 960, (1 - c.y / c.w) * 540}; return true; }
+// ---- Interface
+void Renderer::quad2(V2 a, V2 b, V2 c, V2 d, V3 col, float al) { uint32_t k = rgba(col, al); V2 u{-1, 0}; for (V2 p : {a, b, c, a, c, d}) ui.push_back({p, u, k}); }
+void Renderer::rect(float x, float y, float w, float h, V3 c, float a) { quad2({x,y}, {x+w,y}, {x+w,y+h}, {x,y+h}, c, a); }
+void Renderer::line2(V2 a, V2 b, float w, V3 c, float al) { float dx = b.x-a.x, dy = b.y-a.y, l = std::max(hypotf(dx, dy), .01f), nx = -dy/l*w/2, ny = dx/l*w/2; quad2({a.x+nx,a.y+ny}, {b.x+nx,b.y+ny}, {b.x-nx,b.y-ny}, {a.x-nx,a.y-ny}, c, al); }
+void Renderer::disc2(V2 c, float r, V3 col, float a, float hole) { const int S = 28; for (int i = 0; i < S; i++) { float p = i*2*PI/S, q = (i+1)*2*PI/S; quad2({c.x+cosf(p)*hole,c.y+sinf(p)*hole}, {c.x+cosf(p)*r,c.y+sinf(p)*r}, {c.x+cosf(q)*r,c.y+sinf(q)*r}, {c.x+cosf(q)*hole,c.y+sinf(q)*hole}, col, a); } }
+static int glyphIndex(const std::string& s, size_t& i) { // ASCII plus a few two-byte characters
+    unsigned char c = (unsigned char)s[i++]; if (c < 128) return c < 32 ? 0 : c - 32;
+    if (c == 0xC2 && i < s.size()) { unsigned char d = (unsigned char)s[i++]; return d == 0xB7 ? 95 : d == 0xB0 ? 98 : 0; }
+    if (c == 0xC3 && i < s.size()) { unsigned char d = (unsigned char)s[i++]; return d == 0x97 ? 97 : d == 0xA9 ? 99 : 0; }
+    if (c == 0xE2) { i += 2; return 96; } return 0;
+}
+static float glyphAdv(int g, Font f, float size) { float a = FONT_G[g + (f == F_BOLD ? FONT_N : 0)][6]; if (g >= 16 && g <= 25) a = FONT_G[16 + (f == F_BOLD ? FONT_N : 0)][6]; return a * size / FONT_PX; } // digits share one width
+float Renderer::textW(float size, const std::string& s, Font f) { float w = 0; for (size_t i = 0; i < s.size();) w += glyphAdv(glyphIndex(s, i), f, size); return w; }
+float Renderer::text(float x, float y, float size, const std::string& s, V3 c, float a, Font f, int align, bool shadow) {
+    if (shadow) text(x + 1.5f, y + 2, size, s, {.03f,.05f,.06f}, a * .75f, f, align);
+    if (align) x -= textW(size, s, f) * (align == 1 ? .5f : 1); float k = size / FONT_PX; uint32_t col = rgba(c, a);
+    for (size_t i = 0; i < s.size();) { int g = glyphIndex(s, i); const float* q = FONT_G[g + (f == F_BOLD ? FONT_N : 0)]; float adv = glyphAdv(g, f, size);
+        if (q[2] > 0) { float x0 = x + q[4]*k + (adv - q[6]*k) / 2, y0 = y + q[5]*k, x1 = x0 + q[2]*k, y1 = y0 + q[3]*k, u0 = q[0]/FONT_W, v0 = q[1]/FONT_H, u1 = (q[0]+q[2])/FONT_W, v1 = (q[1]+q[3])/FONT_H;
+            UiVtx v[] = {{{x0,y0},{u0,v0},col},{{x1,y0},{u1,v0},col},{{x1,y1},{u1,v1},col},{{x0,y0},{u0,v0},col},{{x1,y1},{u1,v1},col},{{x0,y1},{u0,v1},col}}; ui.insert(ui.end(), v, v + 6); }
+        x += adv; }
+    return x;
+}
+void Renderer::clip(float x, float y, float w, float h) { cmds.back().count = int(ui.size()) - cmds.back().first; cmds.push_back({int(ui.size()), 0, {x, y, w, h}, true}); }
+void Renderer::unclip() { cmds.back().count = int(ui.size()) - cmds.back().first; cmds.push_back({int(ui.size()), 0, {}, false}); }

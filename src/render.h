@@ -1,0 +1,46 @@
+#pragma once
+#include "city.h"
+#include "actor.h"
+struct Palette { V3 c[8]; float glow = 0; };       // glow lights slot 7
+struct Inst { V3 p; float yaw; V3 col; float kind; };  // traffic
+struct FxVtx { V3 p; uint32_t c; V2 uv; };
+struct Camera { V3 eye, at, up{0,1,0}; float fov = 1.1f; M4 view, proj, vp; V3 f, r, u; };
+struct TimeOfDay { const char* name; V3 sun; V3 sunCol, zenith, horizon, ambient; float fog, lights, exposure; };
+extern const TimeOfDay TIMES[4];
+enum Font { F_REG, F_BOLD };
+struct Renderer {
+    int outW = 0, outH = 0, w = 0, h = 0; float res = 1; // res: share of the internal size in use, .55 to 1
+    GLuint target = 0;
+    Camera cam; int timeIndex = 0; float clock = 0, blur = 0, flash = 0; V3 flashCol{1,1,1}; float dim = 0, sat = 1;
+    bool init(int outW, int outH, float scale);
+    void begin(V3 focus);                           // resets the frame's draw lists
+    void body(BodyKind k, const Rig& r, const Palette& p);
+    void inst(const Inst& i) { insts.push_back(i); }
+    // World-space effects (alpha blended; additive when glow)
+    void ribbon(V3 a, V3 b, float wa, float wb, V3 col, float aa, float ab, bool glow = false);
+    void sprite(V3 p, float r, V3 col, float a, bool glow = false, float rot = 0, float stretch = 1);
+    void ringFx(V3 c, V3 n, float r, float thick, V3 col, float a, bool glow = true);
+    void triFx(V3 a, V3 b, V3 c, V3 col, float al);
+    void end();                                     // draws the world, then the queued interface
+    // Interface, in 1920x1080 units
+    void rect(float x, float y, float w, float h, V3 c, float a = 1);
+    void quad2(V2 a, V2 b, V2 c, V2 d, V3 col, float al = 1);
+    void line2(V2 a, V2 b, float w, V3 c, float al = 1);
+    void disc2(V2 c, float r, V3 col, float a = 1, float hole = 0);
+    float text(float x, float y, float size, const std::string& s, V3 c, float a = 1, Font f = F_REG, int align = 0, bool shadow = false);
+    float textW(float size, const std::string& s, Font f = F_REG);
+    void clip(float x, float y, float w, float h); void unclip();
+    bool project(V3 p, V2& out) const;              // false when behind the camera
+    bool visible(V3 lo, V3 hi, const M4& m) const;
+    int drawCalls = 0;
+private:
+    struct BodyDraw { int kind; float skin[J_COUNT * 16]; Palette pal; V3 pos; };
+    struct UiVtx { V2 p, uv; uint32_t c; }; struct UiCmd { int first, count; float clip[4]; bool clipped; };
+    std::vector<BodyDraw> bodies; std::vector<Inst> insts; std::vector<FxVtx> fxA, fxG; std::vector<UiVtx> ui; std::vector<UiCmd> cmds;
+    GLuint msFbo = 0, msCol = 0, msDep = 0, fbo = 0, tex = 0, bloomFbo[2] = {}, bloomTex[2] = {}, farFbo = 0, farTex = 0, nearFbo = 0, nearTex = 0;
+    GLuint cityVao = 0, cityVbo = 0, cityIbo = 0, bodyVao[BODY_COUNT] = {}, fxVao = 0, fxVbo = 0, uiVao = 0, uiVbo = 0, instVao = 0, instVbo = 0, waterVao = 0, emptyVao = 0; int bodyN[BODY_COUNT] = {}, carN = 0;
+    GLuint pCity = 0, pCityD = 0, pBody = 0, pBodyD = 0, pCar = 0, pCarD = 0, pWater = 0, pSky = 0, pFx = 0, pUi = 0, pPost = 0, pDown = 0, pBlur = 0, noise = 0, fontTex = 0;
+    V3 focus; M4 farVp, nearVp; int farTime = -1;
+    void drawCity(const M4& vp, int part); GLuint pWall = 0; void drawBodies(GLuint p, bool depth, bool main = false); GLuint pHull = 0, pCarH = 0; void drawCars(GLuint p); void common(GLuint p); void upload(GLuint vbo, const void* d, size_t n);
+};
+extern Renderer gfx;

@@ -1,0 +1,12 @@
+name: tvOS build
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  tvos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tvos/build.sh ${{ github.run_number }}
+      - uses: actions/upload-artifact@v4
+        with: { name: Tallwind-ipa, path: build/Tallwind.ipa, retention-days: 14, if-no-files-found: error }

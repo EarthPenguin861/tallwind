@@ -1,0 +1,57 @@
+#pragma once
+#include "render.h"
+#include "audio.h"
+#include "story.h"
+enum class Move { Ground, Air, Swing, Wall, Zip, Dodge, Attack, Hurt, Down };
+struct Player {
+    V3 pos, vel; float yaw = 0; Move move = Move::Air; Rig rig; float hp = 100, maxHp = 100, focusBar = 0;
+    float stateT = 0, invuln = 0, coyote = 0, charge = 0, airT = 0, hardLand = 0, regen = 0; bool diving = false, released = true;
+    V3 anchor, pivot; float rope = 0, ropeMax = 0, line = 0; int side = 1, chain = 0; bool lowArc = false;
+    V3 wallN; float wallT = 0; V3 zipTo, zipFrom; float zipBoost = 0; bool zipPerch = false;
+    int combo = 0; float comboT = 0; bool struck = false; int target = -1; float yankT = 0; V3 yankTo;
+    float roll = 0; bool flipping = false; V3 dodgeDir;
+};
+enum FoeKind { FOE_GUARD, FOE_GUNNER, FOE_SHIELD, FOE_DRONE, FOE_BRUTE, FOE_BOSS };
+enum Gadget { G_BOLA, G_MAGNET, G_GUST, G_COUNT };
+struct Popup { V3 p; const char* word; float t, rot, size; V3 col; };
+struct Puck { V3 p, v; float t; bool set; };
+struct Foe { FoeKind kind; V3 pos, vel, home; float yaw = 0, hp = 1, maxHp = 1, t = 0, cool = 1, stun = 0, deadT = 0, flash = 0; int act = 0; bool dead = false, air = false, hitDone = false; Rig rig; int strafe = 1; int shield = 0; float tied = 0; };
+struct Particle { V3 p, v, col; float r, life, max, grav; bool glow; };
+struct Shot { V3 p, v; float life; bool wave; float r; };
+struct Car { int axis, lane; float t, speed, cur; V3 col; float kind; };
+struct Walker { V3 pos; float yaw, speed, phase; int edge; Palette pal; Rig rig; };
+enum ActKind { A_STORY, A_DELIVERY, A_RUN, A_POST };
+struct Activity { ActKind kind; V3 at; std::string name; int best = 0; bool done = false; int data = 0; };
+enum class Screen { Title, Play, Pause, Map, Settings, Controls, Scene };
+struct Game {
+    Player p; std::vector<Foe> foes; std::vector<Particle> parts; std::vector<Shot> shots; std::vector<Car> cars; std::vector<Walker> walkers; std::vector<Activity> acts;
+    Pad pad, prev; float time = 0, camYaw = 0, camPitch = .12f, camDist = 6, camIdle = 0, fov = 1.1f, shake = 0, slow = 0, hitStop = 0; V3 camAt; bool camInit = false;
+    Screen screen = Screen::Title; int menu = 0; float menuT = 0; bool wantExit = false;
+    int story = 0, xp = 0, level = 1; std::vector<uint8_t> kites; std::vector<V3> kitePos; int kitesGot = 0;
+    int cur = -1, stage = 0, wave = 0; float timer = 0, limit = 0; std::vector<V3> path; int pathAt = 0; V3 goal; bool hasGoal = false; std::string objective; float slowT = 0;
+    std::vector<Popup> pops; std::vector<Puck> pucks; int gadget = 0; float charge[G_COUNT] = {3, 2, 2}; int hits = 0, bestHits = 0; float hitT = 0, xHold = 0; bool launching = false;
+    const std::vector<Beat>* scene = nullptr; int beat = 0; float beatT = 0; bool sceneEnd = false; V3 sceneAt; Rig guest; int guestWho = 0; int stageAt = 0;
+    std::vector<V3> vents; std::vector<uint8_t> cards; bool trouble = false; V3 troubleAt; float troubleT = 25; std::string troubleName; int troubles = 0;
+    V3 courierPos; float courierT = 0; bool courierOn = false;
+    std::string toast, toastSub; float toastT = 0; std::string line, who; float lineT = 0; std::vector<std::pair<std::string,std::string>> lines;
+    int tut = 0, tutCount = 0; float trauma = 0, warn = 0; V3 lastSafe; V3 scarf[2][9], scarfV[2][9]; V3 zipSpot; bool zipOk = false; float zipA = 0, noAnchor = 0;
+    bool invertY = false, easy = false; float sens = 1; int todPick = -1; bool saveDirty = false; float saveT = 0; Rng rng{4242};
+    void init(); void frame(const Pad& pad, float dt); void draw(); void reset(V3 at);
+    void save(); void load(); void icon() { drawScarf(); }
+#ifndef __APPLE__
+public: // the playtester calls single moves directly
+#else
+private:
+#endif
+    bool hit(bool Pad::*b) const { return pad.*b && !(prev.*b); } bool let(bool Pad::*b) const { return !(pad.*b) && prev.*b; }
+    V3 wish() const;
+    void stepPlayer(float dt); void collide(V3& pos, V3& vel, float r, float h, V3* wall, bool* ground); void playerInput(float dt); void posePlayer(float dt);
+    bool findAnchor(V3& a); void startSwing(); void endSwing(bool clean); void findZip(); void land(float speed);
+    void attack(); void strike(Foe& f, float dmg, V3 push, bool heavy); void hurt(float dmg, V3 from); void yank(); int pickFoe(float range, float cosA);
+    void stepFoes(float dt); void spawn(FoeKind k, V3 at); void squad(const char* s, V3 at); void useGadget(); void pop(V3 at, const char* w, V3 col, float size = 54); void openScene(const std::vector<Beat>& b, bool end); void stepScene(float dt); void drawScene(); void enterStage(); void stepRoam(float dt); void stepCombatFx(float dt); int gadgetsOpen() const { return level >= 5 ? 3 : level >= 3 ? 2 : 1; }
+    int alive() const; void killFoe(Foe& f);
+    void stepActs(float dt); void startAct(int i); void finishAct(bool ok, const std::string& why = ""); void stepTutorial(float dt); void stepWorld(float dt); void camera(float dt);
+    void addXp(int n); void say(const std::string& w, const std::string& t) { lines.push_back({w, t}); } void note(const std::string& a, const std::string& b = "") { toast = a; toastSub = b; toastT = 3.2f; }
+    void burst(V3 at, int n, V3 col, float speed, float r, float life, bool glow, float grav = 9); void hud(); void map(float x, float y, float w, float h, V2 c, float scale, float rot, bool full); void menus(float dt); void drawMenus(); void drawWorldFx(); void drawScarf(); int nearestAct(float r);
+};
+extern Game game;
