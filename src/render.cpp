@@ -37,7 +37,7 @@ static GLuint texture(int w, int h, GLint ifmt, GLenum fmt, GLenum type, const v
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap); return t;
 }
-constexpr int FAR_RES = 2048, NEAR_RES = 1024;
+constexpr int FAR_RES = 4096, NEAR_RES = 1024; // the far map covers the whole city and is drawn once per time of day
 static void shadowTarget(int res, GLuint& fbo, GLuint& tex) {
     tex = texture(res, res, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr, GL_LINEAR, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
@@ -167,9 +167,9 @@ void Renderer::end() {
         glUseProgram(pCityD); um(pCityD, "uVp", nearVp); drawCity(nearVp, 0); glUseProgram(pBodyD); um(pBodyD, "uVp", nearVp); drawBodies(pBodyD, true); glUseProgram(pCarD); um(pCarD, "uVp", nearVp); drawCars(pCarD);
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
-    glBindFramebuffer(GL_FRAMEBUFFER, msFbo); glViewport(0, 0, w, h); glClearColor(0, 0, 0, 1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glBindFramebuffer(GL_FRAMEBUFFER, msFbo); glViewport(0, 0, w, h); { float k = skip('g') ? .5f : 0; glClearColor(k, k, k, 1); } glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     GLuint texs[] = {farTex, nearTex, noise}; for (int i = 0; i < 3; i++) { glActiveTexture(GL_TEXTURE0 + i); glBindTexture(GL_TEXTURE_2D, texs[i]); } glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, surf); glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_3D, grain); glActiveTexture(GL_TEXTURE0);
-    common(pBody); drawBodies(pBody, false); common(pCar); drawCars(pCar);
+    common(pBody); { const TimeOfDay& t = TIMES[timeIndex]; u3(pBody, "uFill", (t.ambient * 1.15f + t.horizon * .30f) * fill); } drawBodies(pBody, false); common(pCar); drawCars(pCar);
     if (!skip('c')) { common(pWall); drawCity(cam.vp, 1); common(pCity); drawCity(cam.vp, 2); }
     glDisable(GL_CULL_FACE); glBindVertexArray(emptyVao); if (!skip('w')) { common(pWater); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); }
     if (!skip('s')) { common(pSky); u3(pSky, "uF", cam.f); u3(pSky, "uR", cam.r); u3(pSky, "uU", cam.u); float t = tanf(cam.fov / 2); glUniform2f(loc(pSky, "uTan"), t * 16 / 9, t); glDrawArrays(GL_TRIANGLES, 0, 3); } drawCalls += 2;
@@ -196,6 +196,13 @@ static void fxQuad(std::vector<FxVtx>& v, V3 a, V3 b, V3 c, V3 d, uint32_t ca, u
 void Renderer::ribbon(V3 a, V3 b, float wa, float wb, V3 col, float aa, float ab, bool glow) {
     V3 s = norm(cross(b - a, cam.eye - (a + b) * .5f)); fxQuad(glow ? fxG : fxA, a - s * wa, a + s * wa, b + s * wb, b - s * wb, rgba(col, aa), rgba(col, ab), {-.7f,0}, {.7f,0}, {.7f,0}, {-.7f,0});
 }
+void Renderer::cable(V3 a, V3 b, V3 da, V3 db, float r, V3 col) { // a round, lit cable; only the sides that face the camera
+    const TimeOfDay& t = TIMES[timeIndex]; const int S = 8; V3 sun = norm(t.sun), hv = norm(sun + norm(cam.eye - (a + b) * .5f)), xa = norm(cross(da, {0,1,0}), {1,0,0}), ya = cross(xa, da), xb = norm(cross(db, {0,1,0}), {1,0,0}), yb = cross(xb, db); float day = t.lights > .9f ? .35f : 1;
+    auto lit = [&](V3 n) { float l = std::max(dot(n, sun), 0.f), s = std::max(dot(n, hv), 0.f); s *= s; s *= s; s *= s; return rgba(col * (.75f + .35f * n.y + 2.4f * l * day) + V3{1,.96f,.90f} * (s * s * .26f * day), 1); };
+    for (int i = 0; i < S; i++) { float p = i * 2 * PI / S, q = (i + 1) * 2 * PI / S; V3 n0 = xa * cosf(p) + ya * sinf(p), n1 = xa * cosf(q) + ya * sinf(q), m0 = xb * cosf(p) + yb * sinf(p), m1 = xb * cosf(q) + yb * sinf(q); if (dot(n0 + n1, cam.eye - a) <= 0 && dot(m0 + m1, cam.eye - b) <= 0) continue;
+        FxVtx v[4] = {{a + n0 * r, lit(n0), {}}, {a + n1 * r, lit(n1), {}}, {b + m1 * r, lit(m1), {}}, {b + m0 * r, lit(m0), {}}}; for (int k : {0, 1, 2, 0, 2, 3}) fxA.push_back(v[k]); }
+}
+V3 Renderer::hazed(V3 col, V3 at) const { const TimeOfDay& t = TIMES[timeIndex]; return mix3(col, V3{sqrtf(t.horizon.x), sqrtf(t.horizon.y), sqrtf(t.horizon.z)} * .85f, 1 - expf(-len(at - cam.eye) * t.fog)); }
 void Renderer::sprite(V3 p, float r, V3 col, float a, bool glow, float rot, float st) {
     V3 x = (cam.r * cosf(rot) + cam.u * sinf(rot)) * r * st, y = (cam.u * cosf(rot) - cam.r * sinf(rot)) * r; uint32_t c = rgba(col, a); fxQuad(glow ? fxG : fxA, p - x - y, p + x - y, p + x + y, p - x + y, c, c, {-1,-1}, {1,-1}, {1,1}, {-1,1});
 }

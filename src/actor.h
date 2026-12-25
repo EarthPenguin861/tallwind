@@ -5,7 +5,7 @@ enum Joint { J_PELVIS, J_SPINE, J_CHEST, J_HEAD, J_UARM_L, J_FARM_L, J_HAND_L, J
 struct Pose { V3 r[J_COUNT]; V3 hip; };             // joint angles and hip offset
 Pose mixPose(const Pose& a, const Pose& b, float t);
 
-enum class Anim { Idle, Run, Fall, Rise, Dive, Swing, WallRun, Zip, Crouch, Punch1, Punch2, Kick, Upper, Dodge, Hurt, Down, Aim, Windup, Slam, Tuck, Spin, Walk, Guard, Yank, Talk, Brace };
+enum class Anim { Idle, Run, Fall, Rise, Dive, Swing, WallRun, Zip, Crouch, Punch1, Punch2, Kick, Upper, Dodge, Hurt, Down, Aim, Windup, Slam, Tuck, Spin, Walk, Guard, Yank, Talk, Brace, Limp };
 Pose animPose(Anim a, float phase, float speed);
 
 struct Rig {

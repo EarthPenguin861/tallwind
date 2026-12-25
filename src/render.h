@@ -14,7 +14,7 @@ struct TimeOfDay { const char* name; V3 sun; V3 sunCol, zenith, horizon, ambient
 extern const TimeOfDay TIMES[4];
 enum Font { F_REG, F_BOLD };
 struct Renderer {
-    int outW = 0, outH = 0, w = 0, h = 0; float res = 1; // res: share of the internal size in use, .55 to 1
+    int outW = 0, outH = 0, w = 0, h = 0; float fill = 0; float res = 1; // res: share of the internal size in use, .55 to 1
     GLuint target = 0;
     Camera cam; int timeIndex = 0; float clock = 0, blur = 0, flash = 0; V3 flashCol{1,1,1}; float dim = 0, sat = 1, power = 1, closeUp = 4; // power: the city's own lights, 0 in the blackout
     bool init(int outW, int outH, float scale);
@@ -22,7 +22,7 @@ struct Renderer {
     void body(BodyKind k, const Rig& r, const Palette& p); void prop(BodyKind k, const M4& at, const Palette& p, V3 pos);
     void inst(const Inst& i) { insts.push_back(i); }
     // World-space effects (alpha blended; additive when glow)
-    void ribbon(V3 a, V3 b, float wa, float wb, V3 col, float aa, float ab, bool glow = false);
+    void cable(V3 a, V3 b, V3 da, V3 db, float r, V3 col); V3 hazed(V3 col, V3 at) const; void ribbon(V3 a, V3 b, float wa, float wb, V3 col, float aa, float ab, bool glow = false);
     void sprite(V3 p, float r, V3 col, float a, bool glow = false, float rot = 0, float stretch = 1);
     void ringFx(V3 c, V3 n, float r, float thick, V3 col, float a, bool glow = true);
     void triFx(V3 a, V3 b, V3 c, V3 col, float al);

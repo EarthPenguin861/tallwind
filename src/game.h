@@ -26,12 +26,12 @@ struct Activity { ActKind kind; V3 at; std::string name; int best = 0; bool done
 enum class Screen { Title, Play, Pause, Map, Settings, Controls, Scene, Bench, Credits };
 struct Game {
     Player p; std::vector<Foe> foes; std::vector<Particle> parts; std::vector<Shot> shots; std::vector<Car> cars; std::vector<Walker> walkers; std::vector<Activity> acts;
-    Pad pad, prev; float time = 0, camYaw = 0, camPitch = .12f, camDist = 6, camIdle = 0, fov = 1.1f, shake = 0, slow = 0, hitStop = 0; V3 camAt; bool camInit = false;
+    Pad pad, prev; float duel = 0; V3 duelAt; float time = 0, camYaw = 0, camPitch = .12f, camDist = 6, camIdle = 0, fov = 1.1f, shake = 0, slow = 0, hitStop = 0; V3 camAt; bool camInit = false;
     Screen screen = Screen::Title; int menu = 0; float menuT = 0; bool wantExit = false;
     int story = 0, xp = 0, level = 1; std::vector<uint8_t> kites; std::vector<V3> kitePos; int kitesGot = 0;
     int cur = -1, stage = 0, wave = 0; float timer = 0, limit = 0; std::vector<V3> path; int pathAt = 0; V3 goal; bool hasGoal = false; std::string objective; float slowT = 0;
     std::vector<Puck> pucks; int gadget = 0; float charge[G_COUNT] = {3, 2, 2}; int hits = 0, bestHits = 0; float hitT = 0, xHold = 0; bool launching = false;
-    const std::vector<Beat>* scene = nullptr; int beat = 0; float beatT = 0; bool sceneEnd = false; V3 sceneAt; Rig guest; int guestWho = 0; int stageAt = 0;
+    const std::vector<Beat>* scene = nullptr; int beat = 0; float beatT = 0; bool sceneEnd = false; V3 sceneAt; Rig guest, tv; int guestWho = 0, onAir = 0; int stageAt = 0;
     std::vector<V3> vents; std::vector<uint8_t> cards; bool trouble = false; V3 troubleAt; float troubleT = 25; std::string troubleName; int troubles = 0;
     V3 courierPos; float courierT = 0; bool courierOn = false;
     int up[3] = {}, points = 0, track = 0; bool has(int t, int tier) const { return up[t] >= tier; } int gadgetCap(int i) const { return (i ? 2 : 3) + has(2, 2); } float healthCap() const { return 100.f + (level - 1) * 10 + (has(2, 1) ? 40 : 0); }
@@ -47,7 +47,7 @@ public: // the playtester calls single moves directly
 private:
 #endif
     const Stage* stageNow() const { return cur >= 0 && acts[cur].kind == A_STORY && story < int(CHAPTERS.size()) && stageAt < int(CHAPTERS[story].stages.size()) ? &CHAPTERS[story].stages[stageAt] : nullptr; }
-    bool inStage(StageKind k) const { const Stage* s = stageNow(); return s && s->kind == k; } bool civvies() const { return story < CH_SUIT && screen != Screen::Title; } int clueNear() const; void bossLines(); void stepCredits(float dt); void drawCredits(); void drawLoom(); static Palette lookOf(int body);
+    bool inStage(StageKind k) const { const Stage* s = stageNow(); return s && s->kind == k; } bool civvies() const { return story < CH_SUIT && screen != Screen::Title; } int clueNear() const; void bossLines(); void stepCredits(float dt); void drawCredits(); void hangTails(); void stepTails(float dt, float s); void drawLoom(); void drawCable(V3 a, V3 b, float sag, float r); static Palette lookOf(int body);
     bool hit(bool Pad::*b) const { return pad.*b && !(prev.*b); } bool let(bool Pad::*b) const { return !(pad.*b) && prev.*b; }
     V3 wish() const;
     void stepPlayer(float dt); void collide(V3& pos, V3& vel, float r, float h, V3* wall, bool* ground); void playerInput(float dt); void posePlayer(float dt);

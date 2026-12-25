@@ -204,7 +204,7 @@ void Game::stepPlayer(float dt) {
         p.vel = u * s; p.pos += p.vel * dt; return; }
     case Move::Dodge: p.vel.y -= GRAV * dt; p.vel = V3{p.vel.x * (1 - 1.8f * dt), p.vel.y, p.vel.z * (1 - 1.8f * dt)}; if (p.stateT > .40f) { p.move = Move::Air; p.airT = .3f; } break;
     case Move::Attack: {
-        if (p.target >= 0 && p.target < int(foes.size()) && !foes[p.target].dead && !p.struck) { V3 to = foes[p.target].pos - p.pos; float d = len(to), reach = foes[p.target].rig.scale > 1.3f ? 2.f : 1.25f; p.yaw = yawOf(flat(to)); p.vel = d > reach ? norm(to) * std::min(24.f, (d - reach) / .09f) : V3{}; }
+        if (p.target >= 0 && p.target < int(foes.size()) && !foes[p.target].dead && !p.struck) { V3 to = foes[p.target].pos - p.pos; float d = len(to), reach = foes[p.target].rig.scale > 1.3f ? 1.75f : 1.10f; p.yaw = yawOf(flat(to)); p.vel = d > reach ? norm(to) * std::min(24.f, (d - reach) / .09f) : norm(flat(to)) * ((d - reach) / .12f); }
         else { p.vel = p.vel * (1 - 7 * dt); p.vel.y -= GRAV * .35f * dt; }
         float dur = .36f; if (p.stateT > .15f && !p.struck) { bool any = false; int c = (p.combo - 1) & 3; V3 f = yawDir(p.yaw);
             for (Foe& k : foes) if (!k.dead) { V3 to = k.pos - p.pos; float d = len(to); if (d < (k.rig.scale > 1.3f ? 3.1f : 2.4f) && (d < 1.2f || dot(norm(flat(to)), f) > .3f)) { strike(k, c == 3 ? 24 : 13, f * (c == 3 ? 11 : 2.6f) + V3{0, c == 3 ? 6.f : 1, 0}, c == 3); any = true; if (launching && k.kind < FOE_BRUTE && !k.dead) { k.vel = V3{0,12.5f,0} + f * 1.5f; k.air = true; k.stun = 1.6f; } if (c != 3) break; } }
@@ -262,6 +262,7 @@ void Game::posePlayer(float dt) {
             else { r.set(foes.empty() || pickFoe(12, -1) < 0 ? Anim::Idle : Anim::Guard); r.phase += dt * 4; } }
         { float turnRate = wrapPi(yawOf(len(wish()) > .2f ? wish() : f) - p.yaw); up = norm(V3{0,1,0} + cross(f, V3{0,1,0}) * -turnRate * hs * .012f); } break;
     case Move::Air:
+        if (noPower && inStage(ST_FALL)) { r.set(Anim::Limp); up = norm(yawDir(camYaw + .35f * sinf(fallT * .8f)) + V3{0,-.22f,0}); f = norm(V3{0,1,0} - up * up.y); blend = 5; break; }
         if (p.flipping) { p.roll += dt * 1.75f; r.set(Anim::Tuck); flip = p.roll * 2 * PI; if (p.roll >= 1) { p.flipping = false; p.roll = 0; } }
         else if (p.diving) { r.set(Anim::Dive); r.phase += dt * 14; V3 d = norm(p.vel); up = d; f = norm(cross(cross(f, {0,1,0}), d) * -1.f); if (dot(f, V3{0,-1,0}) < 0) f = -f; blend = 8; }
         else { r.set(p.vel.y > 3 ? Anim::Rise : Anim::Fall); r.phase += dt * 9; up = norm(V3{0,1,0} + f * clampf(hs * .012f, 0, .45f)); blend = 7; } break;
@@ -280,7 +281,7 @@ void Game::posePlayer(float dt) {
     float k = damp(p.move == Move::Dodge || p.move == Move::Attack ? 25 : 13, dt); r.up = norm(mix3(r.up, up, k), up); r.fwd = norm(mix3(r.fwd, f, k), f); if (fabsf(dot(r.up, r.fwd)) > .98f) r.fwd = f;
     r.flip = flip; r.pos = p.pos;
     if (p.move == Move::Wall) r.pos = p.pos + V3{0, .9f, 0} - r.up * .95f + p.wallN * .53f;
-    if (p.move == Move::Down) r.pos.y -= .75f * sat(p.stateT * 3);
+    if (p.move == Move::Down) r.pos.y -= .75f * sat(p.stateT * 3); if (r.cur == Anim::Limp) r.pos = p.pos + V3{0,1.3f,0} - r.up * .95f;
     r.update(dt, hs, blend);
 }
 void Game::camera(float dt) {
@@ -289,10 +290,10 @@ void Game::camera(float dt) {
     if ((camIdle > .8f || pad.remote) && hs > 5) { // settle behind the direction of travel
         float d = wrapPi(yawOf(flat(p.vel)) - camYaw), rate = (air ? 1.9f : .9f) * (pad.remote ? 1.5f : 1); if (fabsf(d) < 2.5f) camYaw = wrapPi(camYaw + d * damp(rate, dt));
         float want = p.move == Move::Wall ? -.35f : p.diving ? .75f : air ? clampf(.10f - p.vel.y * .009f, -.12f, .5f) : .14f; camPitch += (want - camPitch) * damp(1.5f, dt); }
-    int foe = pickFoe(14, -1); float want = foe >= 0 && !air ? 7.2f : air ? 6.6f + s * .055f : 5.4f + hs * .07f; camDist += (want - camDist) * damp(3, dt);
+    int foe = pickFoe(14, -1); { bool on = foe >= 0 && foe < int(foes.size()) && !air; duel += ((on ? 1.f : 0.f) - duel) * damp(on ? 3.f : 2.f, dt); if (on) { V3 to = foes[foe].pos - p.pos; to.y = clampf(to.y, -1, 1); float l = len(to); if (l > 6) to = to * (6 / l); duelAt += (to - duelAt) * damp(4, dt); if (camIdle > .8f) camPitch += (.27f - camPitch) * damp(1.6f, dt); } } float want = noPower && inStage(ST_FALL) ? 3.5f + fallT * .25f : foe >= 0 && !air ? (foes[foe].rig.scale > 1.3f ? 7.0f : alive() > 1 ? 6.4f : 5.5f) : air ? 6.6f + s * .055f : 5.4f + hs * .07f; camDist += (want - camDist) * damp(3, dt);
     V3 focus = p.pos + V3{0, 1.45f, 0}; if (p.move == Move::Wall) focus += p.wallN * .8f; if (!camInit) { camAt = focus; camInit = true; }
-    V3 lag = focus - camAt; camAt += lag * damp(air ? 11 : 14, dt); if (len(focus - camAt) > 4) camAt = focus - norm(focus - camAt) * 4;
-    V3 f = yawDir(camYaw) * cosf(camPitch) - V3{0, sinf(camPitch), 0}; V3 look = camAt + yawRight(camYaw) * (air ? 0 : .35f); float d = camDist; Hit h = city.ray(look, -f, d + .4f); if (h.box >= 0) d = std::max(1.1f, h.t - .35f);
+    V3 lag = focus - camAt; if (noPower && inStage(ST_FALL)) { camIdle = 0; camPitch += (.98f - camPitch) * damp(1.4f, dt); } camAt += lag * damp(noPower ? 45 : air ? 11 : 14, dt); if (len(focus - camAt) > 4) camAt = focus - norm(focus - camAt) * 4;
+    V3 f = yawDir(camYaw) * cosf(camPitch) - V3{0, sinf(camPitch), 0}; V3 look = camAt + duelAt * (.32f * duel) + yawRight(camYaw) * mixf(air ? 0 : .35f, 1.25f, duel); float d = camDist; Hit h = city.ray(look, -f, d + .4f); if (h.box >= 0) d = std::max(1.1f, h.t - .35f);
     shake = std::max(0.f, shake - dt * 2.2f); float q = shake * shake * .22f; V3 j{sinf(time * 71) * q, sinf(time * 83 + 1) * q, sinf(time * 67 + 2) * q};
     Camera& c = gfx.cam; c.eye = look - f * d + j; c.at = look + f * 6 + j; float ground = city.floorAt(c.eye + V3{0, .8f, 0}); if (c.eye.y < ground + .3f) c.eye.y = ground + .3f; c.f = norm(c.at - c.eye);
     float lean = 0; if (p.move == Move::Swing) lean = clampf(dot(p.pivot - p.pos, yawRight(camYaw)) * .006f, -.12f, .12f); static float ln = 0; ln += (lean - ln) * damp(3, dt); c.up = norm(V3{0,1,0} + yawRight(camYaw) * ln);

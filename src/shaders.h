@@ -98,7 +98,7 @@ in vec3 vP,vN,vC,vB;in vec2 vA;flat in float vG;flat in int vM;out vec4 o;
 const vec4 G[10]=vec4[10](vec4(1.,0.,.25,0.),vec4(0.,1.,.3,0.),vec4(0.,.0,.5,.12),vec4(0.,0.,.4,.8),vec4(0.),vec4(0.,.25,.35,0.),vec4(0.,0.,.2,1.),vec4(0.),vec4(.75,0.,.6,.3),vec4(.35,.55,.2,0.));
 const vec4 S[10]=vec4[10](vec4(.15,.0003,14.,.10),vec4(.10,.0003,26.,.22),vec4(.10,.0000,80.,.55),vec4(.24,.0002,46.,1.1),vec4(0.,0.,320.,2.6),vec4(.035,.0001,18.,.13),vec4(.22,.0003,13.,.13),vec4(0.,0.,10.,0.),vec4(.26,.0006,9.,.05),vec4(.12,.0004,26.,.22)); // contrast, bump, gloss, sheen
 const float R[10]=float[10](.0,.02,.09,.50,.10,.02,.03,0.,0.,.03);
-void main(){vec3 n=normalize(vN),v=normalize(vP-uEye),c=vC;vec4 s=S[vM];float open=vA.x,edge=vA.y;
+uniform vec3 uFill;void main(){vec3 n=normalize(vN),v=normalize(vP-uEye),c=vC;vec4 s=S[vM];float open=vA.x,edge=vA.y;
  vec4 g=texture(uGrain,vB*(vM==0||vM==8?37.:vM==5?37.:vM==1?22.:13.));float h=dot(g,G[vM])/max(dot(G[vM],vec4(1.)),.01),big=texture(uGrain,vB*1.7+.3).b;
  if(s.y>0.){vec3 dx=dFdx(vP),dy=dFdy(vP);float hx=dFdx(h),hy=dFdy(h);vec3 r1=cross(dy,n),r2=cross(n,dx);float det=dot(dx,r1);n=normalize(abs(det)*n-s.y*4.*sign(det)*(hx*r1+hy*r2)+n*1e-9);}
  c*=1.+s.x*(h-.5)*2.;c*=vM==4?1.:mix(vM==2?.90:.89,vM==2?1.03:1.05,smoothstep(.25,.62,big+(g.b-.5)*.35));
@@ -110,6 +110,7 @@ void main(){vec3 n=normalize(vN),v=normalize(vP-uEye),c=vC;vec4 s=S[vM];float op
  vec3 hv=normalize(uSun-v);float sp=pow(max(dot(n,hv),0.),s.z)*s.w;if(vM==6)sp=pow(1.-abs(dot(normalize(vec3(0.,1.,0.)+n*(h-.5)*.6),hv)),2.)*.0+sp;vec3 tint=vM==3?mix(vec3(1.),c*2.2,.7):vec3(1.);
  vec3 r=reflect(v,n);float fr=pow(1.-ndv,5.);vec3 env=around(r,vM==4?.02:vM==3?.12:.25);float k=R[vM];float mir=k+(1.-k)*fr*(vM==4?.9:vM==2||vM==3?.55:.12);mir*=open;
  vec3 col=vM==3?lo*.45:vM==4?lo*.75+c*.10*uAmb:lo;col=mix(col,env*tint,mir)+uSunCol*sp*sh*tint;
+col+=c*uFill*(.25+.75*ndv)*open; // scenes: a soft light from the camera side
  float rim=pow(1.-ndv,3.);col+=(uHor*.34+uAmb*.22)*rim*open*(.35+.65*smoothstep(-.3,.7,n.y))*(c*.6+.10);
  col+=c*vec3(1.,.64,.36)*uLights*.40*exp(-vP.y*.05)*open;col+=c*vec3(.26,.30,.42)*max(uLights-.6,0.)*open;
  o=tone(fogit(col+vC*vG*1.25,vP));}

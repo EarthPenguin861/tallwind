@@ -75,6 +75,7 @@ Pose animPose(Anim a, float ph, float speed) {
         p.r[J_SPINE].x = .8f; p.r[J_CHEST].x = .4f; p.r[J_HEAD].x = .5f; arm(p, 1, 1.f, .2f, 1.7f); arm(p, -1, 1.f, .2f, 1.7f); leg(p, 1, 2.f, .1f, 2.1f, .3f); leg(p, -1, 1.8f, .1f, 2.2f, .3f); break;
     case Anim::Spin: arm(p, 1, 0, 1.5f, .1f); arm(p, -1, 0, 1.5f, .1f); leg(p, 1, -.2f, .1f, .2f, .6f); leg(p, -1, .5f, .15f, 1.2f, .6f); p.r[J_SPINE].x = -.2f; break;
     case Anim::Hurt: p.r[J_SPINE].x = -.45f; p.r[J_HEAD].x = -.3f; arm(p, 1, .4f, .8f, .8f); arm(p, -1, .2f, .9f, .7f); leg(p, 1, .4f, .15f, .7f); leg(p, -1, -.3f, .15f, .6f); p.hip.y = -.08f; break;
+    case Anim::Limp: p.r[J_SPINE].x = -.22f; p.r[J_HEAD].x = -.35f; p.r[J_HEAD].y = .25f; arm(p, 1, 1.30f, .55f, .35f); arm(p, -1, 1.05f, .70f, .55f); leg(p, 1, .75f, .16f, .60f); leg(p, -1, .45f, .22f, .85f); break; // on his back, limbs trailing upward
     case Anim::Down: p.r[J_HEAD].y = .7f; arm(p, 1, 0, 1.0f, .5f); arm(p, -1, .1f, .6f, .9f); leg(p, 1, .1f, .25f, .4f); leg(p, -1, .3f, .1f, .8f); break;
     case Anim::Aim: p.r[J_SPINE].x = .08f; p.r[J_PELVIS].y = .5f; p.r[J_HEAD].y = -.4f; arm(p, -1, 1.5f, -.35f, .05f); arm(p, 1, 1.3f, -.4f, .6f); leg(p, 1, -.25f, .12f, .25f); leg(p, -1, .35f, .1f, .35f); p.hip.y = -.05f; break;
     case Anim::Windup: p.r[J_SPINE] = {-.15f, 0, 0}; p.r[J_CHEST].y = .75f; arm(p, -1, -.7f, .7f, 1.7f); arm(p, 1, .9f, .2f, 1.4f); leg(p, 1, .5f, .1f, .6f); leg(p, -1, -.4f, .15f, .5f); p.hip.y = -.1f; break;

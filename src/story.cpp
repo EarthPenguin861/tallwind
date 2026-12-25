@@ -71,7 +71,7 @@ const std::vector<Chapter> CHAPTERS = {
         {{ST_GO, "Reach the hospital anchor", "", 150, .8f, 0}, {ST_FIGHT, "Cut the anchor", "ngg", 0, 0, 0}, {ST_GO, "Reach the fire station anchor", "", 160, 3, 0}, {ST_FIGHT, "Cut the anchor", "nsrg", 0, 0, 0}, {ST_GO, "Reach the bridge anchor", "", 160, 5.2f, 0}, {ST_FIGHT, "Cut the anchor", "nbrd", 0, 0, 0}},
         {{C_DEZ, "Ambulances are moving. You did that.", 0, true}, {C_ALEX, "It's not off. It's just annoyed.", 1}, {C_DEZ, "Then go. And Alex? Come back this time.", 0, true}}},
     {"No more strings", 3, {130,-110},
-        {{C_VOSS, "He's locked me out. It isn't mine any more. Moreno, please.", 0, true}, {C_WEAVER, "It was never yours, Adrian.", 2, true}, {C_ALEX, "Why is it always the top floor?", 1}},
+        {{C_VOSS, "He's locked me out. It isn't mine any more. Moreno, please.", 1}, {C_WEAVER, "It was never yours, Adrian.", 2, true}, {C_ALEX, "Why is it always the top floor?", 1}},
         {{ST_TOWER, "Climb Apex Tower", "", 0, 0, 0},
          {ST_SCENE, "", "", 0, 0, 0, {{C_WEAVER, "My name was Elias Venn. I invented Project Silk. I was the first person it worked on.", 1}, {C_ALEX, "Then you know what it did to me.", 1}, {C_WEAVER, "I know what it did for you.", 2}}},
          {ST_BOSS, "Stop the Weaver", "W", 1, 0, 0},
