@@ -1,4 +1,4 @@
-// Tallwind - shared maths, platform hooks and small helpers.
+// Bug-Man - shared maths, platform hooks and small helpers.
 #pragma once
 #ifdef __APPLE__
 #include <OpenGLES/ES3/gl.h>

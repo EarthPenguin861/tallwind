@@ -25,7 +25,7 @@ stack("App Icon", 400, 240, (1, 2)); stack("App Icon - App Store", 1280, 768, (1
 def shelf(name, w, h):
     files, imgs = {}, []
     for s in (1, 2):
-        W, H = w * s, h * s; b = cover(city, W, H, .5, .35).convert("RGBA"); b.alpha_composite(figure(W, H, 1.05, .74, .54)); d = ImageDraw.Draw(b); f = ImageFont.truetype(font, 170 * s); f.set_variation_by_name("Extra Bold"); d.text((W * .09, H * .36), "Tallwind", (255, 247, 225), f, stroke_width=9 * s, stroke_fill=(24, 14, 40)); files[f"shelf{s}.png"] = b.convert("RGB"); imgs.append({"idiom": "tv", "filename": f"shelf{s}.png", "scale": f"{s}x"})
+        W, H = w * s, h * s; b = cover(city, W, H, .5, .35).convert("RGBA"); b.alpha_composite(figure(W, H, 1.05, .74, .54)); d = ImageDraw.Draw(b); f = ImageFont.truetype(font, 170 * s); f.set_variation_by_name("Extra Bold"); d.text((W * .09, H * .36), "Bug-Man", (250, 179, 31), f, stroke_width=9 * s, stroke_fill=(24, 14, 40)); files[f"shelf{s}.png"] = b.convert("RGB"); imgs.append({"idiom": "tv", "filename": f"shelf{s}.png", "scale": f"{s}x"})
     save(f"{root}/{name}.imageset", files, {"images": imgs})
 shelf("Top Shelf Image", 1920, 720); shelf("Top Shelf Image Wide", 2320, 720)
 save(root, {}, {"assets": [{"filename": "App Icon.imagestack", "idiom": "tv", "role": "primary-app-icon", "size": "400x240"}, {"filename": "App Icon - App Store.imagestack", "idiom": "tv", "role": "primary-app-icon", "size": "1280x768"}, {"filename": "Top Shelf Image.imageset", "idiom": "tv", "role": "top-shelf-image", "size": "1920x720"}, {"filename": "Top Shelf Image Wide.imageset", "idiom": "tv", "role": "top-shelf-image-wide", "size": "2320x720"}]})

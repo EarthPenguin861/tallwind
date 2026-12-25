@@ -131,34 +131,64 @@ struct Mesher {
 };
 // Palette slots: 0 jacket, 1 trousers, 2 boots and gloves, 3 helmet or hair, 4 visor or skin, 5 accent, 6 dark, 7 light
 void buildBody(BodyKind kind, std::vector<BodyVtx>& v, std::vector<uint16_t>& idx) {
-    Mesher m{v, idx}; bool W = kind == BODY_WARDEN, K = kind == BODY_CAST, C = kind == BODY_CITIZEN || K; int S = C && !K ? 7 : 12; float sq = W ? .55f : .85f, g = W ? 1.32f : 1;
+    Mesher m{v, idx}; bool H = kind == BODY_HERO, W = kind == BODY_SENTRY, K = kind == BODY_CAST, C = kind == BODY_CITIZEN || K; int S = C && !K ? 7 : 12; float sq = W ? .55f : .85f, g = W ? 1.32f : 1;
     float waist = W ? .15f : .125f, chest = W ? .23f : .165f;
     m.loft({{.86f, .10f*g, .085f*g, 0,0, J_PELVIS,J_PELVIS,1, 1}, {.93f, .150f*g, .112f*g, 0,0, J_PELVIS,J_PELVIS,1, 1}, {1.01f, .142f*g, .108f*g, 0,0, J_PELVIS,J_SPINE,.6f, 1}, {1.02f, .150f*g, .114f*g, 0,0, J_PELVIS,J_SPINE,.5f, 6}, {1.055f, .150f*g, .114f*g, 0,0, J_PELVIS,J_SPINE,.4f, 6},
             {1.06f, waist+.02f, .108f*g, 0,0, J_PELVIS,J_SPINE,.3f, 0}, {1.14f, waist+.012f, .102f*g, 0,0, J_SPINE,J_CHEST,.7f, 0}, {1.25f, chest-.01f, .118f*g, 0,.005f, J_SPINE,J_CHEST,.2f, 0}, {1.36f, chest+.012f, .125f*g, 0,.005f, J_CHEST,J_CHEST,1, 0}, {1.43f, chest-.012f, .105f*g, 0,0, J_CHEST,J_CHEST,1, 0},
-            {1.475f, .085f*g, .075f*g, 0,0, J_CHEST,J_CHEST,1, 0}, {1.51f, .062f*g, .062f*g, 0,0, J_CHEST,J_HEAD,.6f, W ? 6 : C ? 4 : 5}, {1.56f, .055f, .06f, 0,.005f, J_HEAD,J_HEAD,1, C ? 4 : 6}}, S + 2, sq);
+            {1.475f, .085f*g, .075f*g, 0,0, J_CHEST,J_CHEST,1, 0}, {1.51f, .062f*g, .062f*g, 0,0, J_CHEST,J_HEAD,.6f, C ? 4 : 6}, {1.56f, .055f, .06f, 0,.005f, J_HEAD,J_HEAD,1, C ? 4 : 6}}, S + 2, sq);
     for (int s = 1; s >= -1; s -= 2) {
         int a = s > 0 ? J_UARM_L : J_UARM_R, l = s > 0 ? J_THIGH_L : J_THIGH_R; float x = .185f * s * (W ? 1.18f : 1), h = .095f * s, t = W ? 1.45f : 1, sleeve = C && !K ? 4 : 0;
+        if (H) m.loft({{1.485f, .03f, .035f, x-.02f*s,0, J_CHEST,a,.5f, 0}, {1.46f, .058f, .066f, x,0, J_CHEST,a,.3f, 0}, {1.40f, .062f, .066f, x,0, J_CHEST,a,.05f, 0}, {1.28f, .053f, .055f, x,0, a,a,1, 0}, {1.18f, .046f, .049f, x,0, a,a+1,.8f, 0}, {1.14f, .046f, .050f, x,0, a,a+1,.5f, 0}, {1.115f, .047f, .050f, x,0, a,a+1,.25f, 0},
+                {1.11f, .054f, .056f, x,0, a,a+1,.2f, 7}, {1.05f, .052f, .055f, x,0, a+1,a+1,1, 7}, {.955f, .041f, .045f, x,0, a+1,a+1,1, 7}, {.95f, .038f, .042f, x,0, a+1,a+1,1, 6}, {.905f, .037f, .042f, x,0, a+1,a+2,.5f, 6}, {.86f, .031f, .050f, x,.004f, a+2,a+2,1, 6}, {.80f, .028f, .043f, x,.012f, a+2,a+2,1, 6}, {.775f, .014f, .022f, x,.014f, a+2,a+2,1, 6}}, S, .9f);
+        else
         m.loft({{1.485f, .03f*t, .035f*t, x-.02f*s,0, J_CHEST,a,.5f, 0}, {1.46f, .058f*t, .066f*t, x,0, J_CHEST,a,.3f, 0}, {1.40f, .063f*t, .068f*t, x,0, J_CHEST,a,.05f, 0}, {1.28f, .054f*t, .056f*t, x,0, a,a,1, 0}, {1.18f, .047f*t, .050f*t, x,0, a,a+1,.8f, 0}, {1.14f, .046f*t, .050f*t, x,0, a,a+1,.5f, int(sleeve)}, {1.10f, .046f*t, .048f*t, x,0, a,a+1,.2f, int(sleeve)},
                 {1.03f, .043f*t, .046f*t, x,0, a+1,a+1,1, int(sleeve)}, {.965f, .038f*t, .042f*t, x,0, a+1,a+1,1, int(sleeve)}, {.96f, .047f*t, .050f*t, x,0, a+1,a+1,1, C ? 4 : 2}, {.905f, .037f*t, .042f*t, x,0, a+1,a+2,.5f, C ? 4 : 2}, {.86f, .030f*t, .050f*t, x,.004f, a+2,a+2,1, C ? 4 : 2}, {.80f, .027f*t, .043f*t, x,.012f, a+2,a+2,1, C ? 4 : 2}, {.775f, .014f*t, .022f*t, x,.014f, a+2,a+2,1, C ? 4 : 2}}, S, .9f);
         float k = W ? 1.3f : 1;
         m.loft({{.95f, .06f*k, .07f*k, h,0, J_PELVIS,l,.6f, 1}, {.89f, .083f*k, .094f*k, h,0, J_PELVIS,l,.3f, 1}, {.78f, .080f*k, .089f*k, h,0, l,l,1, 1}, {.62f, .064f*k, .070f*k, h,.004f, l,l,1, 1}, {.54f, .057f*k, .063f*k, h,.006f, l,l+1,.75f, 1}, {.50f, .055f*k, .062f*k, h,.006f, l,l+1,.5f, 1}, {.45f, .054f*k, .058f*k, h,0, l,l+1,.2f, 1},
-                {.38f, .055f*k, .064f*k, h,-.012f, l+1,l+1,1, 1}, {.30f, .050f*k, .057f*k, h,-.01f, l+1,l+1,1, 1}, {.295f, .060f*k, .066f*k, h,-.01f, l+1,l+1,1, 2}, {.18f, .046f*k, .050f*k, h,0, l+1,l+1,1, 2}, {.09f, .042f*k, .050f*k, h,0, l+1,l+2,.4f, 2}}, S, .9f);
-        m.loft({{.0f, .044f*k, .125f*k, h,.055f, l+2,l+2,1, 6}, {.022f, .050f*k, .135f*k, h,.055f, l+2,l+2,1, 6}, {.026f, .047f*k, .128f*k, h,.055f, l+2,l+2,1, 2}, {.065f, .043f*k, .10f*k, h,.035f, l+2,l+2,1, 2}, {.115f, .036f*k, .052f*k, h,.0f, l+2,l+2,1, 2}}, S, .7f);
-        if (!C) { // winch housing on each forearm
+                {.38f, .055f*k, .064f*k, h,-.012f, l+1,l+1,1, 1}, {.30f, .050f*k, .057f*k, h,-.01f, l+1,l+1,1, 1}, {.295f, .060f*k, .066f*k, h,-.01f, l+1,l+1,1, H ? 7 : 2}, {.18f, .046f*k, .050f*k, h,0, l+1,l+1,1, H ? 7 : 2}, {.09f, .042f*k, .050f*k, h,0, l+1,l+2,.4f, H ? 7 : 2}}, S, .9f);
+        m.loft({{.0f, .044f*k, .125f*k, h,.055f, l+2,l+2,1, 6}, {.022f, .050f*k, .135f*k, h,.055f, l+2,l+2,1, 6}, {.026f, .047f*k, .128f*k, h,.055f, l+2,l+2,1, H ? 5 : 2}, {.065f, .043f*k, .10f*k, h,.035f, l+2,l+2,1, H ? 5 : 2}, {.115f, .036f*k, .052f*k, h,.0f, l+2,l+2,1, H ? 6 : 2}}, S, .7f);
+        if (H) { // the spools: a drum of pale thread between two amber flanges on each forearm
+            m.loft({{1.045f,.066f,.068f,x,0,a+1,a+1,1,5},{1.027f,.066f,.068f,x,0,a+1,a+1,1,5},{1.026f,.053f,.055f,x,0,a+1,a+1,1,7},{.986f,.053f,.055f,x,0,a+1,a+1,1,7},{.985f,.064f,.066f,x,0,a+1,a+1,1,5},{.967f,.064f,.066f,x,0,a+1,a+1,1,5}}, 12, 1);
+            m.slab({x + .058f * s, 1.005f, 0}, {.012f, .045f, .022f}, a + 1, 6);
+            m.lump({x + .014f * s, 1.452f, 0}, {.088f, .066f, .092f}, a, 5, 12, 6, .7f);          // shoulder guard
+            m.slab({h, .505f, .060f}, {.040f, .058f, .018f}, l + 1, 5); m.slab({h, .24f, .056f}, {.020f, .10f, .010f}, l + 1, 5);
+            m.slab({.152f * s, .975f, .02f}, {.026f, .050f, .050f}, J_PELVIS, 5); m.slab({.085f * s, 1.035f, .118f}, {.030f, .034f, .016f}, J_PELVIS, 5);
+        } else if (!C) { // motor housing on each forearm
             m.slab({x + .045f * s * t, 1.03f, 0}, {.018f*t, .05f, .032f}, a + 1, W ? 6 : 5);
             m.slab({h, .50f, .062f * k}, {.040f*k, .052f, .016f}, l + 1, W ? 0 : 6);
         }
         if (W) m.lump({x + .01f * s, 1.45f, 0}, {.115f, .085f, .12f}, a, 0, 10, 5, .6f);
     }
-    if (kind == BODY_WREN) {
-        m.lump({0,1.655f,.0f}, {.118f,.138f,.138f}, J_HEAD, 3, 16, 10, .92f);                      // helmet
-        m.lump({0,1.650f,.040f}, {.106f,.052f,.112f}, J_HEAD, 4, 16, 6, .8f);                      // visor band
-        m.slab({0,1.785f,-.02f}, {.012f,.014f,.09f}, J_HEAD, 5);                                   // crest
-        for (int s = -1; s <= 1; s += 2) m.lump({.115f*s,1.64f,-.015f}, {.018f,.036f,.036f}, J_HEAD, 5, 8, 4);
-        m.slab({0,1.30f,-.165f}, {.105f,.125f,.055f}, J_CHEST, 5); m.slab({0,1.375f,-.225f}, {.085f,.035f,.016f}, J_CHEST, 7); // courier pack
-        for (int s = -1; s <= 1; s += 2) m.slab({.085f*s,1.36f,.128f}, {.014f,.085f,.012f}, J_CHEST, 6);
-        m.slab({0,1.25f,.132f}, {.10f,.010f,.010f}, J_CHEST, 6); m.slab({.155f,.98f,.0f}, {.022f,.05f,.05f}, J_PELVIS, 6); m.slab({-.155f,.98f,.0f}, {.022f,.05f,.05f}, J_PELVIS, 6);
-        m.loft({{1.455f,.10f,.095f,0,.0f,J_CHEST,J_CHEST,1,5},{1.49f,.108f,.102f,0,.004f,J_CHEST,J_HEAD,.8f,5},{1.525f,.088f,.088f,0,.004f,J_CHEST,J_HEAD,.5f,5}}, 14, 1); // scarf collar
+    if (H) { // a silk moth in a builder's helmet
+        m.lump({0,1.665f,-.004f}, {.114f,.132f,.136f}, J_HEAD, 3, 16, 10, .92f);                   // helmet
+        m.lump({0,1.585f,.022f}, {.083f,.066f,.108f}, J_HEAD, 6, 14, 6, .85f);                     // breather
+        m.slab({0,1.640f,.036f}, {.107f,.016f,.100f}, J_HEAD, 6);                                  // goggle strap
+        for (int s = -1; s <= 1; s += 2) {
+            m.lump({.053f*s,1.652f,.108f}, {.050f,.047f,.034f}, J_HEAD, 6, 12, 7); m.lump({.055f*s,1.653f,.126f}, {.037f,.035f,.027f}, J_HEAD, 4, 12, 7);     // round goggles
+            m.lump({.116f*s,1.655f,-.02f}, {.018f,.040f,.040f}, J_HEAD, 5, 10, 5);
+            // Feathered antennae, swept back like a silk moth's.
+            m.loft({{1.765f,.010f,.012f,.060f*s,.030f,J_HEAD,J_HEAD,1,6},{1.800f,.008f,.026f,.074f*s,.010f,J_HEAD,J_HEAD,1,3},{1.850f,.007f,.042f,.098f*s,-.030f,J_HEAD,J_HEAD,1,3},{1.900f,.007f,.038f,.126f*s,-.082f,J_HEAD,J_HEAD,1,3},{1.935f,.006f,.022f,.148f*s,-.128f,J_HEAD,J_HEAD,1,3},{1.955f,.003f,.005f,.160f*s,-.158f,J_HEAD,J_HEAD,1,3}}, 8, .8f);
+            m.slab({.070f*s,1.365f,.118f}, {.050f,.050f,.018f}, J_CHEST, 7); m.slab({.112f*s,1.235f,.088f}, {.018f,.080f,.030f}, J_SPINE, 5);                   // chest plates
+            // Folded wing cases on the back, one amber spot on each.
+            m.loft({{1.440f,.052f,.018f,.060f*s,-.118f,J_CHEST,J_CHEST,1,7},{1.340f,.076f,.024f,.080f*s,-.142f,J_CHEST,J_CHEST,1,7},{1.200f,.074f,.022f,.086f*s,-.146f,J_CHEST,J_SPINE,.6f,7},{1.060f,.052f,.018f,.086f*s,-.144f,J_SPINE,J_PELVIS,.6f,7},{.965f,.014f,.010f,.082f*s,-.140f,J_PELVIS,J_PELVIS,1,7}}, 10, .8f);
+            m.lump({.086f*s,1.300f,-.158f}, {.034f,.034f,.014f}, J_CHEST, 6, 10, 5); m.lump({.086f*s,1.300f,-.166f}, {.021f,.021f,.012f}, J_CHEST, 5, 10, 5);
+        }
+        m.slab({0,1.795f,-.015f}, {.013f,.010f,.085f}, J_HEAD, 6); m.slab({0,1.255f,.118f}, {.052f,.050f,.012f}, J_SPINE, 2);
+        m.loft({{1.435f,.128f,.112f,0,-.004f,J_CHEST,J_CHEST,1,6},{1.475f,.146f,.130f,0,-.004f,J_CHEST,J_CHEST,1,6},{1.515f,.130f,.122f,0,-.004f,J_CHEST,J_HEAD,.7f,6},{1.545f,.098f,.100f,0,-.002f,J_CHEST,J_HEAD,.5f,6}}, 14, 1); // rolled hood
+    } else if (kind == BODY_GADFLY) { // green armour, copper joints, big amber eyes, four stiff wings
+        m.lump({0,1.655f,0}, {.112f,.130f,.130f}, J_HEAD, 3, 14, 8, .9f); m.slab({0,1.590f,.112f}, {.026f,.040f,.040f}, J_HEAD, 5); m.slab({0,1.545f,.140f}, {.010f,.046f,.012f}, J_HEAD, 5);
+        m.slab({0,1.38f,.125f}, {.105f,.055f,.022f}, J_CHEST, 5); m.slab({0,1.28f,.120f}, {.080f,.030f,.018f}, J_SPINE, 3); m.slab({0,1.20f,.112f}, {.070f,.028f,.018f}, J_SPINE, 3); m.lump({0,1.30f,-.150f}, {.090f,.150f,.070f}, J_CHEST, 6, 10, 6, .7f);
+        for (int s = -1; s <= 1; s += 2) { m.lump({.066f*s,1.680f,.062f}, {.056f,.066f,.066f}, J_HEAD, 7, 12, 7); m.lump({.200f*s,1.455f,0}, {.100f,.066f,.100f}, s > 0 ? J_UARM_L : J_UARM_R, 5, 12, 5, .6f);
+            m.loft({{1.50f,.012f,.010f,.040f*s,-.170f,J_CHEST,J_CHEST,1,7},{1.62f,.075f,.006f,.150f*s,-.230f,J_CHEST,J_CHEST,1,7},{1.86f,.085f,.005f,.330f*s,-.330f,J_CHEST,J_CHEST,1,7},{1.98f,.020f,.004f,.420f*s,-.370f,J_CHEST,J_CHEST,1,7}}, 8, .8f);
+            m.loft({{1.34f,.012f,.010f,.050f*s,-.190f,J_CHEST,J_CHEST,1,7},{1.22f,.060f,.006f,.170f*s,-.260f,J_CHEST,J_CHEST,1,7},{1.00f,.060f,.005f,.300f*s,-.330f,J_CHEST,J_CHEST,1,7},{.90f,.014f,.004f,.350f*s,-.350f,J_CHEST,J_CHEST,1,7}}, 8, .8f); }
+        m.loft({{1.02f,.030f,.030f,-.185f,.045f,J_FARM_R,J_FARM_R,1,6},{.86f,.022f,.022f,-.185f,.055f,J_FARM_R,J_FARM_R,1,5},{.60f,.007f,.007f,-.185f,.060f,J_FARM_R,J_FARM_R,1,7}}, 8, 1); // stinger
+    } else if (kind == BODY_WEAVER) { // a hooded coat that is mostly filament
+        m.lump({0,1.640f,.010f}, {.085f,.115f,.100f}, J_HEAD, 4, 12, 8); m.lump({0,1.672f,-.030f}, {.132f,.158f,.142f}, J_HEAD, 3, 14, 9, .9f); m.slab({0,1.790f,.050f}, {.080f,.022f,.060f}, J_HEAD, 3);
+        for (int s = -1; s <= 1; s += 2) { m.lump({.040f*s,1.655f,.112f}, {.022f,.009f,.012f}, J_HEAD, 7, 8, 5); m.slab({.112f*s,1.620f,.070f}, {.020f,.100f,.040f}, J_HEAD, 3);
+            for (int k = 0; k < 3; k++) m.loft({{1.42f,.008f,.008f,(.05f+k*.05f)*s,-.13f,J_CHEST,J_CHEST,1,5},{1.10f,.007f,.007f,(.10f+k*.09f)*s,-.24f-k*.02f,J_CHEST,J_SPINE,.7f,5},{.70f,.006f,.006f,(.13f+k*.13f)*s,-.34f+k*.03f,J_SPINE,J_PELVIS,.6f,5},{.30f+k*.12f,.003f,.003f,(.12f+k*.16f)*s,-.40f+k*.05f,J_PELVIS,J_PELVIS,1,7}}, 6, 1); }
+        m.loft({{1.545f,.090f,.090f,0,0,J_CHEST,J_HEAD,.6f,3},{1.490f,.190f,.135f,0,0,J_CHEST,J_CHEST,1,3},{1.400f,.255f,.160f,0,0,J_CHEST,J_CHEST,1,3},{1.330f,.262f,.165f,0,0,J_CHEST,J_CHEST,1,0}}, 16, .9f, true, false);
+        m.loft({{1.10f,.150f,.118f,0,0,J_SPINE,J_PELVIS,.5f,0},{.92f,.178f,.150f,0,0,J_PELVIS,J_PELVIS,1,0},{.60f,.215f,.190f,0,-.01f,J_PELVIS,J_PELVIS,1,0},{.26f,.255f,.230f,0,-.02f,J_PELVIS,J_PELVIS,1,0}}, 16, .9f, false, false);
+        m.slab({0,1.075f,.128f}, {.030f,.030f,.010f}, J_SPINE, 7);
     } else if (W) {
         m.slab({0,1.655f,.0f}, {.095f,.105f,.105f}, J_HEAD, 3); m.slab({0,1.67f,.098f}, {.075f,.014f,.014f}, J_HEAD, 7); // slot eye
         m.slab({0,1.37f,.155f}, {.05f,.05f,.02f}, J_CHEST, 7); m.slab({0,1.33f,-.18f}, {.13f,.12f,.06f}, J_CHEST, 6);

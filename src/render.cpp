@@ -141,7 +141,7 @@ void Renderer::drawBodies(GLuint p, bool depth, bool main) {
 void Renderer::drawCars(GLuint) { if (insts.empty()) return; glBindVertexArray(instVao); glDrawArraysInstanced(GL_TRIANGLES, 0, carN, GLsizei(insts.size())); drawCalls++; }
 void Renderer::common(GLuint p) {
     glUseProgram(p); const TimeOfDay& t = TIMES[timeIndex]; um(p, "uVp", cam.vp); u3(p, "uEye", cam.eye); u3(p, "uSun", norm(t.sun)); u3(p, "uSunCol", t.sunCol); u3(p, "uZen", t.zenith); u3(p, "uHor", t.horizon); u3(p, "uAmb", t.ambient);
-    glUniform1f(loc(p, "uFog"), t.fog); glUniform1f(loc(p, "uLights"), t.lights); glUniform1f(loc(p, "uExp"), t.exposure); glUniform1f(loc(p, "uClock"), clock); glUniform1f(loc(p, "uDot"), 5.f * h / 720); V3 ink = timeIndex == 3 ? V3{.004f,.004f,.012f} : V3{.012f,.010f,.030f}; u3(p, "uInk", ink);
+    glUniform1f(loc(p, "uFog"), t.fog); glUniform1f(loc(p, "uLights"), t.lights * power); glUniform1f(loc(p, "uExp"), t.exposure * (.62f + .38f * power)); glUniform1f(loc(p, "uClock"), clock); glUniform1f(loc(p, "uDot"), 5.f * h / 720); V3 ink = timeIndex == 3 ? V3{.004f,.004f,.012f} : V3{.012f,.010f,.030f}; u3(p, "uInk", ink);
     um(p, "uFar", farVp); um(p, "uNear", nearVp); glUniform1i(loc(p, "uFarT"), 0); glUniform1i(loc(p, "uNearT"), 1); glUniform1i(loc(p, "uNoise"), 2);
 }
 void Renderer::end() {

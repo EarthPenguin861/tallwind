@@ -29,7 +29,7 @@ bool Game::findAnchor(V3& best) {
     V3 o = p.pos + V3{0, 1.4f, 0}; float bs = -1e9f; float ground = city.floorAt(p.pos);
     const float yaws[] = {.22f, .45f, .7f, 1.0f, 1.3f}, pitches[] = {.42f, .66f, .9f, 1.12f};
     for (int s = -1; s <= 1; s += 2) for (float y : yaws) for (float q : pitches) {
-        V3 d = rotY(h, y * s) * cosf(q); d.y = sinf(q); Hit k = city.ray(o, d, 82, true);
+        V3 d = rotY(h, y * s) * cosf(q); d.y = sinf(q); Hit k = city.ray(o, d, has(0, 1) ? 100 : 82, true);
         if (k.box < 0 || k.p.y < o.y + 7 || k.t < 9) continue;
         V3 to = k.p - o; float fwd = dot(to, h), low = k.p.y - ground;
         float sc = -fabsf(k.t - 38) * .035f + fwd * .035f - fabsf(y - .55f) * .5f + (s == p.side ? .8f : 0) + std::min(low, 45.f) * .02f;
@@ -55,7 +55,7 @@ void Game::startSwing() {
 }
 void Game::endSwing(bool clean) {
     V3 h = norm(flat(p.vel), yawDir(p.yaw)); float s = len(p.vel); p.move = Move::Air; p.stateT = 0; p.airT = 0;
-    if (clean) { p.vel += h * 3.5f + V3{0, 6.f, 0}; if (p.vel.y > 11 && s > 20) { p.vel += h * 2.5f; p.focusBar = std::min(100.f, p.focusBar + 2.5f); p.flipping = rng.f() < .6f; p.roll = 0; } sfx(S_RELEASE, .6f, rng.f(.95f, 1.1f)); }
+    if (clean) { p.vel += (h * 3.5f + V3{0, 6.f, 0}) * (has(0, 2) ? 1.45f : 1.f); if (p.vel.y > 11 && s > 20) { p.vel += h * 2.5f; p.focusBar = std::min(100.f, p.focusBar + 2.5f); p.flipping = rng.f() < .6f; p.roll = 0; } sfx(S_RELEASE, .6f, rng.f(.95f, 1.1f)); }
     float l = len(p.vel); if (l > TOP_SPEED + 6) p.vel *= (TOP_SPEED + 6) / l;
 }
 void Game::findZip() { // the ledge closest to the middle of the view
@@ -80,15 +80,16 @@ void Game::land(float s) {
     if (len(flat(p.vel)) > 7) p.roll = s > 17 ? .01f : 0;
 }
 void Game::playerInput(float dt) {
-    V3 w = wish(); bool onG = p.move == Move::Ground; V3 look = yawDir(camYaw); bool tether = pad.r2; bool jump = hit(&Pad::a), zip = hit(&Pad::l2), atk = hit(&Pad::x), dodge = hit(&Pad::b);
-    if (pad.remote) { // two-button layout: click = jump on the ground, tether in the air; play = zip, or strike near a Warden
-        tether = pad.a && !onG && p.move != Move::Zip; bool near = pickFoe(7, -1) >= 0; atk = hit(&Pad::x) && near; zip = hit(&Pad::x) && !near; dodge = false; if (!onG && p.move != Move::Wall) jump = false;
+    V3 w = wish(); bool onG = p.move == Move::Ground; V3 look = yawDir(camYaw); bool tether = (pad.r2 && !noPower) || (fallT >= 100 && fallT < 102.4f && inStage(ST_FALL)); bool jump = hit(&Pad::a), zip = hit(&Pad::l2), atk = hit(&Pad::x), dodge = hit(&Pad::b);
+    if (pad.remote) { // two-button layout: click = jump on the ground, thread in the air; play = zip, or strike near a Sentry
+        tether = tether || (pad.a && !noPower && !onG && p.move != Move::Zip); bool near = pickFoe(7, -1) >= 0; atk = hit(&Pad::x) && near; zip = hit(&Pad::x) && !near; dodge = false; if (!onG && p.move != Move::Wall) jump = false;
     }
     if (!tether) p.released = true;
     if (p.move == Move::Down || p.move == Move::Hurt) return;
     if (hit(&Pad::left)) { gadget = (gadget + gadgetsOpen() - 1) % gadgetsOpen(); sfx(S_UI); } if (hit(&Pad::right)) { gadget = (gadget + 1) % gadgetsOpen(); sfx(S_UI); } if (hit(&Pad::r1) && !pad.remote) useGadget();
     xHold = pad.x ? xHold + dt : 0;
     if (xHold > .20f && xHold < .6f && p.move == Move::Attack && !launching && p.yankT <= 0 && p.pos.y < city.floorAt(p.pos) + .6f) { launching = true; p.combo = 4; p.stateT = .02f; p.struck = false; sfx(S_WHOOSH, .7f, .8f); } // keep holding: launch
+    if (noPower) return;
     if (hit(&Pad::l1) && !(p.focusBar >= 100 && pickFoe(14, -1) >= 0) && p.focusBar >= 35 && p.hp < p.maxHp) { p.focusBar -= 35; p.hp = std::min(p.maxHp, p.hp + 40); sfx(S_PICK, .7f, .8f); burst(p.pos + V3{0,1,0}, 18, {.45f,.85f,.65f}, 3, .12f, .7f, true, -2); }
     if (dodge && p.move != Move::Dodge && p.move != Move::Swing && p.move != Move::Wall && p.move != Move::Zip) {
         if (onG || p.airT < .5f || pickFoe(12, -1) >= 0) { p.dodgeDir = len(w) > .2f ? norm(w) : -yawDir(p.yaw); bool perfect = false;
@@ -99,8 +100,10 @@ void Game::playerInput(float dt) {
             return; }
     }
     if (atk) { attack(); return; }
-    if (hit(&Pad::y) && !(onG && cur < 0 && tut >= 4 && nearestAct(2.6f) >= 0)) { yank(); return; }
-    if (hit(&Pad::l1) && p.focusBar >= 100) { int i = pickFoe(14, -1); if (i >= 0) { p.focusBar = 0; for (size_t k = 0; k < foes.size(); k++) if (!foes[k].dead && len(foes[k].pos - p.pos) < 9) strike(foes[k], 90, norm(flat(foes[k].pos - p.pos)) * 13 + V3{0,7,0}, true); shake = 1; slow = .5f; sfx(S_SLAM); for (int k = 1; k < 4; k++) burst(p.pos + V3{0,.4f,0}, 20, {.95f,.72f,.35f}, 5.f * k, .16f, .6f, true, 3); return; } }
+    if (hit(&Pad::y) && clueNear() < 0 && !(onG && cur < 0 && tut >= 4 && nearestAct(2.6f) >= 0)) { yank(); return; }
+    if (hit(&Pad::l1) && p.focusBar >= 100) { int i = pickFoe(14, -1); if (i >= 0) { p.focusBar = 0; for (size_t k = 0; k < foes.size(); k++) if (!foes[k].dead && len(foes[k].pos - p.pos) < (has(1, 2) ? 13.5f : 9.f)) strike(foes[k], 90, norm(flat(foes[k].pos - p.pos)) * 13 + V3{0,7,0}, true); shake = 1; slow = .5f; sfx(S_SLAM); for (int k = 1; k < 4; k++) burst(p.pos + V3{0,.4f,0}, 20, {.95f,.72f,.35f}, 5.f * k, .16f, .6f, true, 3); return; } }
+    if (zip && onG && p.charge > .3f) { // slingshot: brace between two threads and let go
+        V3 f = yawDir(camYaw); p.yaw = camYaw; p.vel = f * 37 + V3{0, 21, 0}; p.pos.y += .1f; p.move = Move::Air; p.airT = .1f; p.stateT = 0; p.charge = 0; p.released = false; p.flipping = true; p.roll = 0; slingT = .3f; for (int s = 0; s < 2; s++) sling[s] = p.pos + f * 11 + yawRight(camYaw) * (s ? 6.f : -6.f) + V3{0,5,0}; shake = .4f; sfx(S_ZIP); sfx(S_RELEASE); pop(p.pos + V3{0,1,0}, "Sproing!", {1.f,.84f,.28f}, 80); burst(p.pos, 12, {.62f,.57f,.5f}, 5, .3f, .5f, false); return; }
     if (zip && zipOk && p.move != Move::Zip) {
         p.move = Move::Zip; p.stateT = 0; p.zipFrom = p.pos; p.zipTo = zipSpot; p.zipBoost = 0; p.diving = false; p.flipping = false; p.vel = {}; sfx(S_ZIP); sfx(S_SHOOT, .6f, 1.3f); if (tut == 3) tutCount++; return;
     }
@@ -135,7 +138,7 @@ void Game::stepPlayer(float dt) {
         bool sprint = (pad.r2 && !pad.remote) || (pad.remote && in > .85f); float top = (sprint ? 15.5f : 8.5f) * in * (p.hardLand > 0 && len(flat(p.vel)) < 7 ? .15f : 1) * (p.charge > .1f ? .8f : 1);
         V3 h = flat(p.vel), t = w * (in > .01f ? top / in : 0); p.vel += (t - h) * damp(len(t) > len(h) ? 7.f : 9.f, dt); turn(11); p.vel.y -= GRAV * dt; p.vel.y = std::max(p.vel.y, -4.f); break; }
     case Move::Air: {
-        float g = p.vel.y < 0 ? GRAV * 1.05f : GRAV; if (p.diving) g = GRAV * 1.75f; p.vel.y -= g * dt; p.vel.y = std::max(p.vel.y, p.diving ? -72.f : -48.f);
+        float g = p.vel.y < 0 ? GRAV * 1.05f : GRAV; if (p.diving) g = GRAV * 1.75f; p.vel.y -= g * dt; p.vel.y = std::max(p.vel.y, noPower ? -21.f : p.diving ? -72.f : -48.f); if (has(0, 3) && pad.a && !pad.remote && !p.diving && p.airT > .5f && p.vel.y < -6) { p.vel.y += (-6 - p.vel.y) * damp(7, dt); p.vel += yawDir(p.yaw) * (len(flat(p.vel)) < 19 ? 9 * dt : 0); }
         V3 h = flat(p.vel); float s = len(h);
         if (in > .1f) { if (s > 11) { float a = wrapPi(yawOf(w) - yawOf(h)); V3 nh = rotY(h, clampf(a, -1, 1) * 1.5f * dt); if (fabsf(a) > 1.9f) nh *= 1 - 1.4f * dt; p.vel = {nh.x, p.vel.y, nh.z}; } else { V3 t = w * 11; p.vel += (t - h) * damp(2.6f, dt); } turn(6); }
         if (s > 8) p.yaw = wrapPi(p.yaw + wrapPi(yawOf(h) - p.yaw) * damp(8, dt)); break; }
@@ -195,7 +198,7 @@ void Game::stepPlayer(float dt) {
         else if (ground) { p.move = Move::Ground; p.stateT = 0; }
         return;
     }
-    bool hold = pad.remote ? true : pad.r2;
+    bool hold = !noPower && (pad.remote ? true : pad.r2);
     if (len(wall) > .5f && !ground && hold && p.wallT >= 0 && (p.move == Move::Air || p.move == Move::Swing || (wasGround && pad.r2 && in > .4f && dot(w, wall) < -.5f)) && city.ray(p.pos + V3{0, 1.3f, 0}, -wall, 1.4f).box >= 0) {
         float s = len(v0); p.move = Move::Wall; p.wallN = wall; p.wallT = 0; p.stateT = 0; p.diving = false; p.flipping = false; V3 along = v0 - wall * dot(v0, wall); p.vel = along * .75f + V3{0, clampf(s * .45f, 5, 17), 0}; p.released = false; sfx(S_LAND, .6f, 1.3f); shake = std::max(shake, .2f); return; }
     if (wasGround && ground && len(wall) > .5f && hold && pad.r2 && in > .4f && dot(w, wall) < -.6f && city.ray(p.pos + V3{0, 1.6f, 0}, -wall, 1.2f).box >= 0) { p.move = Move::Wall; p.wallN = wall; p.wallT = 0; p.stateT = 0; p.vel = {0, 12, 0}; p.pos.y += .3f; return; }

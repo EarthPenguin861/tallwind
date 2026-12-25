@@ -1,4 +1,4 @@
-// Port Caldera: a generated harbour city. Everything solid is an axis-aligned box, which keeps
+// New Manhattan: a generated harbour city. Everything solid is an axis-aligned box, which keeps
 // ray casts and collision cheap enough to run several times per frame on an A8.
 #include "city.h"
 City city;
@@ -164,7 +164,7 @@ void City::build() {
             for (int q = 0; q < 4; q++) { V3 o = yawDir(q * PI / 2), r = yawRight(q * PI / 2), m = V3{cx,77,cz} + o * 8.25f; round = true; for (int k = 0; k < 24; k++) { float a = k*2*PI/24, b = (k+1)*2*PI/24; V3 A = m + r*(sinf(a)*5.4f) + V3{0,cosf(a)*5.4f,0}, B = m + r*(sinf(b)*5.4f) + V3{0,cosf(b)*5.4f,0}; quad(m, A, B, m, o, {1,.97f,.88f}, {1,1}, M_GLOW, 0); } round = false;
                 auto hand = [&](float a, float l, float w) { V3 u = r*sinf(a) + V3{0,cosf(a),0}, s = r*cosf(a) - V3{0,sinf(a),0}, z = m + o*.06f; quad(z - s*w, z + s*w, z + s*w + u*l, z - s*w + u*l, o, {.16f,.10f,.24f}, {1,1}, M_FLAT, 0); }; hand(.8f + q*.07f, 3.f, .35f); hand(2.9f + q*.13f, 4.6f, .22f); }
             box({cx-5,84,cz-5}, {cx+5,85.2f,cz+5}, c, M_FLAT, 0, c); solid({cx-5,84,cz-5}, {cx+5,85.2f,cz+5}, true); lots.push_back({{cx-8,0,cz-8}, {cx+8,84,cz+8}, true}); landmarks.push_back({cx, 85.2f, cz});
-        } else if (spire) { // Meridian tower, the landmark you can steer by
+        } else if (spire) { // Apex Tower, the landmark you can steer by
             V3 c{.42f,.36f,.62f}; float hw[] = {24, 18, 13}, top[] = {96, 170, 244}; float y = .18f;
             for (int t = 0; t < 3; t++) {
                 V3 lo{cx-hw[t],y,cz-hw[t]}, hi{cx+hw[t],top[t],cz+hw[t]};

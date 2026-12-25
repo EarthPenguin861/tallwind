@@ -11,18 +11,19 @@ struct Player {
     int combo = 0; float comboT = 0; bool struck = false; int target = -1; float yankT = 0; V3 yankTo;
     float roll = 0; bool flipping = false; V3 dodgeDir;
 };
-enum FoeKind { FOE_GUARD, FOE_GUNNER, FOE_SHIELD, FOE_DRONE, FOE_BRUTE, FOE_BOSS };
-enum Gadget { G_BOLA, G_MAGNET, G_GUST, G_COUNT };
+enum FoeKind { FOE_GUARD, FOE_GUNNER, FOE_SHIELD, FOE_DRONE, FOE_BRUTE, FOE_BOSS, FOE_GADFLY, FOE_WEAVER, FOE_NODE };
+inline bool isBoss(FoeKind k) { return k == FOE_BOSS || k == FOE_GADFLY || k == FOE_WEAVER; }   // FOE_BOSS is Glitch's walker; FOE_NODE a Loom anchor
+enum Gadget { G_BIND, G_KNOT, G_GUST, G_COUNT };
 struct Popup { V3 p; const char* word; float t, rot, size; V3 col; };
 struct Puck { V3 p, v; float t; bool set; };
-struct Foe { FoeKind kind; V3 pos, vel, home; float yaw = 0, hp = 1, maxHp = 1, t = 0, cool = 1, stun = 0, deadT = 0, flash = 0; int act = 0; bool dead = false, air = false, hitDone = false; Rig rig; int strafe = 1; int shield = 0; float tied = 0; };
+struct Foe { FoeKind kind; V3 pos, vel, home; float yaw = 0, hp = 1, maxHp = 1, t = 0, cool = 1, stun = 0, deadT = 0, flash = 0; int act = 0; bool dead = false, air = false, hitDone = false; Rig rig; int strafe = 1; int shield = 0, volley = 0; float tied = 0; };
 struct Particle { V3 p, v, col; float r, life, max, grav; bool glow; };
 struct Shot { V3 p, v; float life; bool wave; float r; };
 struct Car { int axis, lane; float t, speed, cur; V3 col; float kind; };
 struct Walker { V3 pos; float yaw, speed, phase; int edge; Palette pal; Rig rig; };
 enum ActKind { A_STORY, A_DELIVERY, A_RUN, A_POST };
 struct Activity { ActKind kind; V3 at; std::string name; int best = 0; bool done = false; int data = 0; };
-enum class Screen { Title, Play, Pause, Map, Settings, Controls, Scene };
+enum class Screen { Title, Play, Pause, Map, Settings, Controls, Scene, Bench, Credits };
 struct Game {
     Player p; std::vector<Foe> foes; std::vector<Particle> parts; std::vector<Shot> shots; std::vector<Car> cars; std::vector<Walker> walkers; std::vector<Activity> acts;
     Pad pad, prev; float time = 0, camYaw = 0, camPitch = .12f, camDist = 6, camIdle = 0, fov = 1.1f, shake = 0, slow = 0, hitStop = 0; V3 camAt; bool camInit = false;
@@ -33,6 +34,8 @@ struct Game {
     const std::vector<Beat>* scene = nullptr; int beat = 0; float beatT = 0; bool sceneEnd = false; V3 sceneAt; Rig guest; int guestWho = 0; int stageAt = 0;
     std::vector<V3> vents; std::vector<uint8_t> cards; bool trouble = false; V3 troubleAt; float troubleT = 25; std::string troubleName; int troubles = 0;
     V3 courierPos; float courierT = 0; bool courierOn = false;
+    int up[3] = {}, points = 0, track = 0; bool has(int t, int tier) const { return up[t] >= tier; } int gadgetCap(int i) const { return (i ? 2 : 3) + has(2, 2); } float healthCap() const { return 100.f + (level - 1) * 10 + (has(2, 1) ? 40 : 0); }
+    float loom = 0, fallT = 0, ghostT = -1, credT = 0, slingT = 0; bool noPower = false, lost = false; int credit = 0; std::vector<V3> clues; std::vector<uint8_t> clueGot; Rig ghost; std::vector<std::pair<V3, V3>> strands; V3 sling[2];
     std::string toast, toastSub; float toastT = 0; std::string line, who; float lineT = 0; std::vector<std::pair<std::string,std::string>> lines;
     int tut = 0, tutCount = 0; float trauma = 0, warn = 0; V3 lastSafe; V3 scarf[2][9], scarfV[2][9]; V3 zipSpot; bool zipOk = false; float zipA = 0, noAnchor = 0;
     bool invertY = false, easy = false; float sens = 1; int todPick = -1; bool saveDirty = false; float saveT = 0; Rng rng{4242};
@@ -43,6 +46,8 @@ public: // the playtester calls single moves directly
 #else
 private:
 #endif
+    const Stage* stageNow() const { return cur >= 0 && acts[cur].kind == A_STORY && story < int(CHAPTERS.size()) && stageAt < int(CHAPTERS[story].stages.size()) ? &CHAPTERS[story].stages[stageAt] : nullptr; }
+    bool inStage(StageKind k) const { const Stage* s = stageNow(); return s && s->kind == k; } bool civvies() const { return story < CH_SUIT && screen != Screen::Title; } int clueNear() const; void bossLines(); void stepCredits(float dt); void drawCredits(); void drawLoom();
     bool hit(bool Pad::*b) const { return pad.*b && !(prev.*b); } bool let(bool Pad::*b) const { return !(pad.*b) && prev.*b; }
     V3 wish() const;
     void stepPlayer(float dt); void collide(V3& pos, V3& vel, float r, float h, V3* wall, bool* ground); void playerInput(float dt); void posePlayer(float dt);

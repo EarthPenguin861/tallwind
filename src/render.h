@@ -11,7 +11,7 @@ enum Font { F_REG, F_BOLD };
 struct Renderer {
     int outW = 0, outH = 0, w = 0, h = 0; float res = 1; // res: share of the internal size in use, .55 to 1
     GLuint target = 0;
-    Camera cam; int timeIndex = 0; float clock = 0, blur = 0, flash = 0; V3 flashCol{1,1,1}; float dim = 0, sat = 1;
+    Camera cam; int timeIndex = 0; float clock = 0, blur = 0, flash = 0; V3 flashCol{1,1,1}; float dim = 0, sat = 1, power = 1; // power: the city's own lights, 0 in the blackout
     bool init(int outW, int outH, float scale);
     void begin(V3 focus);                           // resets the frame's draw lists
     void body(BodyKind k, const Rig& r, const Palette& p);

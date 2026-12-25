@@ -19,5 +19,5 @@ struct Rig {
     V3 at(Joint j, V3 off = {}) const { return world[j].point(off); }
 };
 struct BodyVtx { V3 p; uint32_t n; uint8_t joint[2], weight, color; };
-enum BodyKind { BODY_WREN, BODY_WARDEN, BODY_CITIZEN, BODY_CAST, BODY_COUNT };
+enum BodyKind { BODY_HERO, BODY_SENTRY, BODY_CITIZEN, BODY_CAST, BODY_GADFLY, BODY_WEAVER, BODY_COUNT };
 void buildBody(BodyKind kind, std::vector<BodyVtx>& v, std::vector<uint16_t>& idx);

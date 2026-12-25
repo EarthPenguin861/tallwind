@@ -1,7 +1,15 @@
-# Tallwind
+# Bug-Man
 
-An original comic-style tether-swinging game for Apple TV. You are Wren, a rooftop courier in Port Caldera.
-Ten story chapters, 18 side jobs, 30 paper kites, 8 landmarks, and trouble in the streets.
+**No one asked for a hero.** An original comic-style superhero game for Apple TV: open city, thread swinging, fights and a full story.
+
+You are Alex Moreno, a broke engineering student who was declared dead after a night shift at Apex Dynamics. His body makes silk thread, his wrist spools store and fire it, and his friends hate the name.
+
+- A prologue, twelve story chapters with comic panels, three bosses, and a scene after the credits
+- Swinging, wall running, zips, slingshot launches, dives and updrafts
+- Combos, launchers, dodges, thread yanks, three gadgets and a workbench with nine upgrades
+- 18 side jobs, 30 lost spools, 8 landmarks, and trouble in the streets of New Manhattan
+
+Hero, world and story by EarthPenguin861. The project was first called Tallwind, and the app keeps that name internally so updates install over the old version.
 
 - `src/` the game: plain C++17 and OpenGL ES 3, no engine. City, characters, animation, sound and music are all generated in code.
 - `tvos/` the Apple TV shell, icon art and `build.sh` (needs a Mac with Xcode; `.github/workflows/tvos.yml` runs it on GitHub).
