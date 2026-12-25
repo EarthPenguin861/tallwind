@@ -13,7 +13,10 @@ You are Alex Moreno, a broke engineering student who was declared dead after a n
 
 Hero, world and story by EarthPenguin861. The project was first called Tallwind, and the app keeps that name internally so updates install over the old version.
 
-- `src/` the game: plain C++17 and OpenGL ES 3, no engine. City, characters, animation, sound and music are all generated in code.
+- `src/` the game: plain C++17 and OpenGL ES 3, no engine. City, characters, animation and sound effects are all generated in code.
+- `music/` the score, written in Python for this game and played with sampled instruments; `python3 music/score.py sound/music` renders it (set `SOUNDFONT` to MuseScore_General.sf2)
+- `voice/` the cast and the script. Every voice is invented, designed from a written description with Qwen3-TTS; the Voices workflow records the lines and `voice/pack.py` packs them
+- `sound/` the finished music and voices, and `sound/CREDITS.md` for what they are made with
 - `models/` programs that sculpt every figure and paint every surface texture when the app is built.
   Rooms are laid out in `interiors.cpp` and `interiors2.cpp` with the furniture in `kit.h`, what can be found in them is written in `finds.cpp`, and their lamp light is worked out when you walk in.
 - `tvos/` the Apple TV shell, icon art and `build.sh` (needs a Mac with Xcode; `.github/workflows/tvos.yml` runs it on GitHub).

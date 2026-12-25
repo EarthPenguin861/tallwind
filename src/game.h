@@ -1,6 +1,7 @@
 #pragma once
 #include "render.h"
 #include "audio.h"
+#include "barks.h"
 #include "story.h"
 enum class Move { Ground, Air, Swing, Wall, Zip, Dodge, Attack, Hurt, Down };
 struct Player {
@@ -37,7 +38,7 @@ struct Game {
     V3 courierPos; float courierT = 0; bool courierOn = false;
     int up[3] = {}, points = 0, track = 0; bool has(int t, int tier) const { return up[t] >= tier; } int gadgetCap(int i) const { return (i ? 2 : 3) + has(2, 2); } float healthCap() const { return 100.f + (level - 1) * 10 + (has(2, 1) ? 40 : 0); }
     float loom = 0, fallT = 0, ghostT = -1, credT = 0, slingT = 0; bool noPower = false, lost = false; int credit = 0; Rig ghost; std::vector<std::pair<V3, V3>> strands; V3 sling[2];
-    std::string toast, toastSub; float toastT = 0; std::string line, who; float lineT = 0; std::vector<std::pair<std::string,std::string>> lines;
+    std::string toast, toastSub; float toastT = 0; std::string line, who; float lineT = 0; int beatSaid = -1, tapeAt = -1; float beatLen = 0, barkT = 0, roamT = 40, crowdT = 8, bossT = 7, wonT = 0, calmT = 9; float barkWait[BK_COUNT] = {}; int barkLast[BK_COUNT] = {}; bool barking = false, wasAct = false; Rng mouth{77}; void bark(BarkKind k, float chance = 1, const V3* at = nullptr); void stepBarks(float dt, bool act); Tune score() const; void speak(const char* who, const std::string& t, int fx = 0); std::vector<std::pair<std::string,std::string>> lines;
     int inRoom = -1, doorTo = -1, use = U_NONE, useAt = -1, lookAt = 0, askPick = 0, codeAt = 0, notePick = 0, roomLit = -1, findTime = -1; float doorT = 0, senseT = 99, quietT = 0, stillT = 0, lookT = 0, lookYaw = 0, lookPitch = 0, codeBad = 0, ghostDt = 0; char codeTry[4] = {}; bool leaving = false, turnedIt = false, askBad = false, askRight = false, sureT = false;
     std::vector<uint8_t> found, unlocked, solved, visited; std::vector<V3> findLight;   // finds read, locks opened, questions answered, places entered
     std::string meter; int tut = 0, tutCount = 0; float trauma = 0, warn = 0; V3 lastSafe; V3 scarf[2][9], scarfV[2][9]; V3 zipSpot; bool zipOk = false; float zipA = 0, noAnchor = 0;

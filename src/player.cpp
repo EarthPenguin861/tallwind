@@ -70,7 +70,7 @@ void Game::endSwing(bool clean) {
 // Halfway round a hard turn the old wall is behind us: throw the other hand's thread at something on the new side. Only the thread moves, the swing itself carries on.
 void Game::reAnchor() { V3 a; if (!findAnchor(a) || len(a - p.anchor) < 4) { p.turned = .5f; return; } V3 h = norm(flat(p.vel), yawDir(p.yaw)); p.side = dot(a - p.pos, cross(h, {0,1,0})) > 0 ? -1 : 1; p.anchor = a; p.line = 0; p.turned = 0; sfx(S_SHOOT, .6f, rng.f(1.05f, 1.2f)); }
 void Game::launch() { // both threads taut, then let go: aims where the camera looks
-    float k = sat(p.sling), up = clampf(.62f - camPitch * .8f, .26f, 1.15f), s = mixf(25, 52, k); V3 f = yawDir(camYaw); p.vel = f * (cosf(up) * s) + V3{0, sinf(up) * s, 0} + flat(p.vel) * .35f; p.yaw = camYaw; p.pos.y += .1f; p.move = Move::Air; p.airT = .1f; p.stateT = 0; p.charge = 0; p.sling = 0; p.hardLand = 0; p.pulls = 2; p.chainT = .35f; p.released = true; slingT = .22f;
+    float k = sat(p.sling), up = clampf(.62f - camPitch * .8f, .26f, 1.15f), s = mixf(25, 52, k); V3 f = yawDir(camYaw); bark(BK_LAUNCH, .3f + .3f * k); p.vel = f * (cosf(up) * s) + V3{0, sinf(up) * s, 0} + flat(p.vel) * .35f; p.yaw = camYaw; p.pos.y += .1f; p.move = Move::Air; p.airT = .1f; p.stateT = 0; p.charge = 0; p.sling = 0; p.hardLand = 0; p.pulls = 2; p.chainT = .35f; p.released = true; slingT = .22f;
     shake = .25f + .3f * k; sfx(S_ZIP, .9f, 1.1f - .3f * k); sfx(S_RELEASE); burst(p.pos, 8 + int(k * 10), {.62f,.57f,.5f}, 5, .3f, .5f, false);
 }
 void Game::pull() { // in the air: two threads ahead and one hard pull
