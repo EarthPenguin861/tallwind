@@ -102,7 +102,7 @@ void threadSpool(Figure& f) { // a lost spool, 40 cm tall
 }
 void hero(Figure&); void alex(Figure&); void priya(Figure&); void dez(Figure&); void sam(Figure&); void junie(Figure&); void voss(Figure&); void man(Figure&); void woman(Figure&);
 void sculptBody(BodyKind kind, Model out[LEVELS]) {
-    struct Plan { void (*make)(Figure&); int budget[LEVELS]; }; static const Plan P[BODY_COUNT] = { {hero, {44000, 17000, 3600}}, {alex, {30000, 12000, 2600}}, {priya, {30000, 11000, 2600}}, {dez, {30000, 11000, 2600}}, {sam, {28000, 11000, 2600}}, {junie, {28000, 11000, 2600}}, {voss, {30000, 11000, 2600}}, {weaver, {34000, 14000, 3200}},
-        {gadfly, {38000, 15000, 3400}}, {glitch, {30000, 11000, 2600}}, {man, {16000, 5200, 1300}}, {woman, {16000, 5200, 1300}}, {sentry, {26000, 8500, 2000}}, {brute, {28000, 9500, 2200}}, {drone, {9000, 4200, 900}}, {riotShield, {2400, 1200, 300}}, {loomNode, {5000, 3000, 900}}, {threadSpool, {3000, 2600, 800}} };
+    struct Plan { void (*make)(Figure&); int budget[LEVELS]; }; static const Plan P[BODY_COUNT] = { {hero, {60000, 27000, 5200}}, {alex, {46000, 19000, 3600}}, {priya, {44000, 16000, 3000}}, {dez, {44000, 16000, 3000}}, {sam, {42000, 16000, 3000}}, {junie, {42000, 16000, 3000}}, {voss, {46000, 16000, 3000}}, {weaver, {52000, 21000, 4000}},
+        {gadfly, {54000, 22000, 4200}}, {glitch, {46000, 17000, 3200}}, {man, {26000, 7500, 1500}}, {woman, {26000, 7500, 1500}}, {sentry, {36000, 12000, 2400}}, {brute, {38000, 13000, 2600}}, {drone, {9000, 4200, 900}}, {riotShield, {2400, 1200, 300}}, {loomNode, {5000, 3000, 900}}, {threadSpool, {3000, 2600, 800}} };
     Figure f; P[kind].make(f); f.finish(P[kind].budget, out);
 }

@@ -62,7 +62,7 @@ void Game::draw() {
     const bool in = inRoom >= 0; gfx.room = in && !(screen == Screen::Scene && onAir) ? inRoom : -1; if (!in) roomLit = -1; gfx.dim = screen == Screen::Look ? 0 : screen == Screen::Ask || screen == Screen::Code || screen == Screen::Choose ? .45f : screen == Screen::Play || screen == Screen::Title || screen == Screen::Scene ? 0 : .62f; if (screen != Screen::Play) gfx.blur = 0;
     gfx.begin(p.pos);
     if (gfx.room >= 0) drawThings();
-    if (screen != Screen::Look && len(gfx.cam.eye - p.pos - V3{0,1.3f,0}) > .8f) gfx.body(civvies() ? BODY_ALEX : BODY_HERO, p.rig, civvies() ? CAST_PAL[C_ALEX] : HERO_PAL);
+    if (screen != Screen::Look && len(gfx.cam.eye - p.pos - V3{0,1.3f,0}) > .85f) gfx.body(civvies() ? BODY_ALEX : BODY_HERO, p.rig, civvies() ? CAST_PAL[C_ALEX] : HERO_PAL);
     gfx.fill = screen != Screen::Scene ? 0.f : onAir ? .30f : 1.f; const bool staged = screen == Screen::Scene;
     if (!staged) for (const Foe& f : foes) { Palette q = f.kind == FOE_GADFLY ? CAST_PAL[C_GADFLY] : f.kind == FOE_WEAVER ? CAST_PAL[C_WEAVER] : FOES[f.kind]; if (f.flash > 0) for (V3& c : q.c) c = mix3(c, {1,1,1}, f.flash * .16f); if (f.dead) q.glow = .0f; else if (f.act) q.glow *= 1.6f; if (hasBody(f.kind)) gfx.body(bodyOf(f.kind), f.rig, q); }
     if (ghostT >= 0) { Palette q; for (V3& c : q.c) c = CYAN * .8f; q.c[7] = CYAN; q.glow = 1.2f; gfx.body(BODY_MAN, ghost, q); }

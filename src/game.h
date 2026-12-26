@@ -29,7 +29,7 @@ enum class Screen { Title, Play, Pause, Map, Settings, Controls, Scene, Bench, C
 enum Use { U_NONE, U_DOOR, U_FIND, U_LOCK };
 struct Game {
     Player p; std::vector<Foe> foes; std::vector<Particle> parts; std::vector<Shot> shots; std::vector<Car> cars; std::vector<Walker> walkers; std::vector<Activity> acts;
-    Pad pad, prev; float duel = 0; V3 duelAt; float time = 0, camYaw = 0, camPitch = .12f, camDist = 6, camIdle = 0, fov = 1.1f, shake = 0, slow = 0, hitStop = 0; V3 camAt; bool camInit = false;
+    Pad pad, prev; float duel = 0; V3 duelAt; float time = 0, camYaw = 0, camPitch = .12f, camDist = 6, camNow = 6, camIdle = 0, fov = 1.1f, shake = 0, slow = 0, hitStop = 0; V3 camAt; bool camInit = false;
     Screen screen = Screen::Title; int menu = 0; float menuT = 0; bool wantExit = false;
     int story = 0, xp = 0, level = 1; std::vector<uint8_t> kites; std::vector<V3> kitePos; int kitesGot = 0;
     int cur = -1, stage = 0, wave = 0; float timer = 0, limit = 0; std::vector<V3> path; int pathAt = 0; V3 goal; bool hasGoal = false; std::string objective; float slowT = 0;

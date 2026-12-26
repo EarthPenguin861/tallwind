@@ -13,7 +13,7 @@ inline void torso(Sculpt& s, const Build& b) {
         if (m > .9f && b.bust <= 0) for (int i = 0; i < 3; i++) s.egg({.033f*x,1.215f - i*.064f,.086f - i*.006f}, {.031f,.031f,.019f}, .014f); }
 }
 inline void arm(Sculpt& s, int q, const Build& b) {
-    float x = .185f * q, o = float(q), g = b.arms, m = b.muscle; s.at(Z_ARM, q); s.cone({x,1.405f,0}, {x,1.14f,0}, .047f*g, .037f*g, .03f); s.egg({x + .004f*o,1.382f,0}, {.052f*g,.070f,.060f*g}, .035f);
+    float x = .185f * q, o = float(q), g = b.arms, m = b.muscle; s.at(Z_ARM, q); s.cone({x,1.392f,0}, {x,1.14f,0}, .045f*g, .037f*g, .03f); s.egg({x - .002f*o,1.364f,0}, {.049f*g,.076f,.057f*g}, .035f);
     s.egg({x,1.283f,.020f}, {.037f*g,.082f,.036f*g + .005f*m}, .018f); s.egg({x,1.298f,-.022f}, {.038f*g,.092f,.034f*g + .005f*m}, .018f); s.egg({x,1.140f,-.008f}, {.036f*g,.036f,.040f*g}, .02f);
     s.cone({x,1.13f,0}, {x,.895f,0}, .038f*g, .025f*g, .02f); s.egg({x + .009f*o,1.072f,.012f}, {.035f*g,.082f,.036f*g}, .02f); s.egg({x - .009f*o,1.066f,-.006f}, {.032f*g,.080f,.034f*g}, .02f); s.egg({x,.905f,.002f}, {.022f*g,.040f,.029f*g}, .015f);
 }
