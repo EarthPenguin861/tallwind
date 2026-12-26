@@ -20,6 +20,8 @@ static NSString *testDir() { NSString *d = [NSSearchPathForDirectoriesInDomains(
 static void testSay(const std::string &s) { NSLog(@"Tallwind test: %s", s.c_str()); if (FILE *f = fopen([testDir() stringByAppendingPathComponent:@"report.txt"].UTF8String, "a")) { fprintf(f, "%s\n", s.c_str()); fclose(f); } }
 std::string platformLoad() { if (gPlain) return std::string(); NSString *s = [NSUserDefaults.standardUserDefaults stringForKey:@"save"]; return s ? std::string(s.UTF8String) : std::string(); }
 static BOOL gTest; static std::atomic<bool> gBusy{false}; static float gLoud; // started with -selftest: plays the shared playtest, then photographs fixed views, then measures speed
+static BOOL gAway; // started with -away as well: nobody is at the TV, so the test is silent, closes itself, and gives the TV back at the first touch
+static void leaveNote(BOOL busy) { [(busy ? @"busy" : @"free") writeToFile:[testDir() stringByAppendingPathComponent:@"left.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil]; } // tells the Pi whether a half-played chapter would be lost
 static BOOL gMeasure; // started with -measure: plays by itself, shows its speed, and leaves the saved game alone
 void platformSave(const std::string &d) { if (!gMeasure) [NSUserDefaults.standardUserDefaults setObject:[NSString stringWithUTF8String:d.c_str()] forKey:@"save"]; }
 std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundle.resourcePath.UTF8String) + "/" + n; }
@@ -54,13 +56,27 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     if (!gfx.init(_w, _h, 1280.f / _w)) NSLog(@"Tallwind: framebuffer incomplete");
     gfx.target = _fb; gfx.res = .85f; game.init(); _ready = _active = YES;
     NSLog(@"Tallwind: %dx%d, %s", _w, _h, glGetString(GL_RENDERER));
-    if (gTest) [self selfTest]; else [self startAudio];
+    if (gTest) { if (gAway) [self watchForPeople]; [self selfTest]; } else { leaveNote(NO); [self startAudio]; }
     _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick:)]; _link.preferredFramesPerSecond = 60;
     [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
     NSNotificationCenter *n = NSNotificationCenter.defaultCenter;
     [n addObserver:self selector:@selector(pause) name:UIApplicationWillResignActiveNotification object:nil];
     [n addObserver:self selector:@selector(resume) name:UIApplicationDidBecomeActiveNotification object:nil];
     [n addObserver:self selector:@selector(startAudio) name:AVAudioEngineConfigurationChangeNotification object:nil];
+}
+- (void)watchForPeople {
+    // Runs on the main thread while the test works in the background. The test usually sits behind the screensaver:
+    // when that goes away, somebody has picked up a remote. If the game is in front, any button or stick counts.
+    static int front = 0, behind = 0, age = 0; static BOOL listening = NO;
+    [NSTimer scheduledTimerWithTimeInterval:.05 repeats:YES block:^(NSTimer *) {
+        if (++age > 20 * 240) { testSay("gave up: four minutes"); _exit(0); }
+        if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) { front = 0; behind++; return; }
+        if (behind >= 30) { testSay("handed back: somebody woke the TV"); _exit(0); }
+        behind = 0; if (++front < 30) return;
+        listening = YES; Pad p = [self readPad];
+        if (p.a || p.b || p.x || p.y || p.l1 || p.r1 || p.l2 || p.r2 || p.up || p.down || p.left || p.right || p.menu || hypotf(p.lx, p.ly) > .45f || hypotf(p.rx, p.ry) > .45f) { testSay("handed back: a controller was touched"); _exit(0); }
+    }];
+    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:nil usingBlock:^(NSNotification *) { if (listening) { testSay("handed back: somebody left the game"); _exit(0); } }];
 }
 - (void)selfTest {
     float voice = gVoiceVol, sfxs = gSfxVol, tune = gMusicVol; gVoiceVol = gSfxVol = gMusicVol = 0; remove([testDir() stringByAppendingPathComponent:@"report.txt"].UTF8String); testSay(playtest::fmt("start %dx%d %s", _w, _h, (const char *)glGetString(GL_RENDERER)));
@@ -69,7 +85,7 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     gfx.res = res; gBusy = true; NSTimeInterval began = NSDate.timeIntervalSinceReferenceDate;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ // the rules of the game, as fast as they will go, with nothing drawn
         roomCheck(testSay); playtest::feel(testSay); playtest::turns(testSay); int done = playtest::story(testSay, 0, int(CHAPTERS.size())); testSay(playtest::fmt("story %d of %d chapters", done, int(CHAPTERS.size()))); testSay(playtest::fmt("time logic took %.0f s", NSDate.timeIntervalSinceReferenceDate - began));
-        dispatch_async(dispatch_get_main_queue(), ^{ gVoiceVol = voice; gSfxVol = sfxs; gMusicVol = tune; gBusy = false; self->_last = 0; [self startAudio]; testSay(playtest::fmt("sound engine %s", self->_audio.isRunning ? "running" : "NOT RUNNING")); }); });
+        dispatch_async(dispatch_get_main_queue(), ^{ gVoiceVol = voice; gSfxVol = sfxs; gMusicVol = tune; gBusy = false; self->_last = 0; if (gAway && !self->_active) { testSay("finished behind the screensaver, speed and sound not measured"); _exit(0); } [self startAudio]; testSay(playtest::fmt("sound engine %s", self->_audio.isRunning ? "running" : "NOT RUNNING")); }); });
 }
 - (void)startAudio {
     if (!_audio) {
@@ -79,11 +95,11 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
             static float mix[8192]; float *l = (float *)out->mBuffers[0].mData, *r = (float *)out->mBuffers[out->mNumberBuffers > 1 ? 1 : 0].mData;
             for (AVAudioFrameCount at = 0; at < count;) { int n = (int)MIN(count - at, 4096u); audioMix(mix, n); if (gTest) for (int i = 0; i < n * 2; i++) gLoud = MAX(gLoud, fabsf(mix[i])); for (int i = 0; i < n; i++) { l[at + i] = mix[i * 2]; r[at + i] = mix[i * 2 + 1]; } at += n; }
             return noErr; }];
-        [_audio attachNode:_source]; [_audio connect:_source to:_audio.mainMixerNode format:f];
+        [_audio attachNode:_source]; [_audio connect:_source to:_audio.mainMixerNode format:f]; if (gAway) _audio.mainMixerNode.outputVolume = 0;
     }
     NSError *e = nil; if (!_audio.isRunning && ![_audio startAndReturnError:&e]) NSLog(@"Tallwind: no sound: %@", e);
 }
-- (void)pause { if (!_ready) return; _active = NO; _link.paused = YES; if (gBusy) { testSay("note: something is in front of the game"); return; } if (game.screen == Screen::Play) { game.screen = Screen::Pause; game.menu = 0; } game.save(); [_audio pause]; glFinish(); }
+- (void)pause { if (!_ready) return; _active = NO; _link.paused = YES; if (gBusy) { testSay("note: something is in front of the game"); return; } if (game.screen == Screen::Play) { game.screen = Screen::Pause; game.menu = 0; } game.save(); if (!gMeasure) leaveNote(game.cur >= 0); [_audio pause]; glFinish(); }
 - (void)resume { if (!_ready) return; _active = YES; _last = 0; _link.paused = NO; if (!gBusy) [self startAudio]; }
 - (Pad)readPad {
     Pad p; GCExtendedGamepad *g = nil; GCMicroGamepad *m = nil;
@@ -101,7 +117,7 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     if (!_active || gBusy) return;
     CFTimeInterval now = link.timestamp; float dt = _last > 0 ? (float)(now - _last) : 1 / 60.f; _last = now; dt = clampf(dt, 1 / 120.f, 1 / 15.f);
     [EAGLContext setCurrentContext:_gl];
-    static const int spots[] = {0, 2, 3, 5, 6}; static double shown = 0; static int spot = -1; if (gTest) { shown += dt; int at = MIN(int(shown / 12), 5); if (at != spot) { spot = at; if (at < 5) { playtest::picture(spots[at]); game.screen = Screen::Play; } else { testSay("finished"); gTest = NO; } } }
+    static const int spots[] = {0, 2, 3, 5, 6}; static double shown = 0; static int spot = -1; if (gTest) { shown += dt; int at = MIN(int(shown / 12), 5); if (at != spot) { spot = at; if (at < 5) { playtest::picture(spots[at]); game.screen = Screen::Play; } else { testSay("finished"); gTest = NO; if (gAway) _exit(0); } } }
     Pad pad = gMeasure ? Pad() : [self readPad]; CFTimeInterval began = CACurrentMediaTime();
     if (gMeasure) { static double t = 0; t += dt; bool tap = fmod(t, .8) < .15; if (game.screen != Screen::Play) pad.a = tap; else { game.tut = 99; pad.ly = 1; pad.r2 = t > 6 && !(game.p.move != Move::Swing && !game.p.released); pad.a = game.p.move == Move::Ground && tap; } }
     game.frame(pad, dt); BOOL title = game.screen == Screen::Title; if (self.controllerUserInteractionEnabled != title) self.controllerUserInteractionEnabled = title;
@@ -134,7 +150,7 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
 @end
 @implementation AppDelegate
 - (BOOL)application:(UIApplication *)app didFinishLaunchingWithOptions:(NSDictionary *)o {
-    gTest = [NSProcessInfo.processInfo.arguments containsObject:@"-selftest"]; gMeasure = gTest || [NSProcessInfo.processInfo.arguments containsObject:@"-measure"]; gPlain = gMeasure; app.idleTimerDisabled = YES; self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds]; self.window.rootViewController = [PlayController new]; [self.window makeKeyAndVisible]; return YES;
+    gTest = [NSProcessInfo.processInfo.arguments containsObject:@"-selftest"]; gMeasure = gTest || [NSProcessInfo.processInfo.arguments containsObject:@"-measure"]; gPlain = gMeasure; gAway = gTest && [NSProcessInfo.processInfo.arguments containsObject:@"-away"]; app.idleTimerDisabled = YES; self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds]; self.window.rootViewController = [PlayController new]; [self.window makeKeyAndVisible]; return YES;
 }
 @end
 int main(int argc, char *argv[]) { @autoreleasepool { return UIApplicationMain(argc, argv, nil, NSStringFromClass(AppDelegate.class)); } }
