@@ -38,4 +38,5 @@ struct Figure {
 void reduce(const Soup& in, const int* budget, int levels, Soup* out);
 void sculptBody(BodyKind kind, Model out[LEVELS]);
 void bakeGrain(std::vector<uint8_t>& px);           // GRAIN^3 RGBA: weave, hide, smudges, brushing
+void bakeNormals(std::vector<uint8_t>& px);         // NRM_N layers (stone, asphalt), RGBA: slope across, slope up, how open (0 in a crack), height
 void bakeSurfaces(std::vector<uint8_t>& px);        // SURF_N layers, RGBA: shade, height, tint, gloss
