@@ -95,6 +95,17 @@ void Game::hurt(float dmg, V3 from) {
 void Game::spawn(FoeKind k, V3 at) {
     Foe f; f.kind = k; float g = city.floorAt(at + V3{0,1,0}); f.pos = f.home = {at.x, g, at.z}; static const float hp[] = {42, 34, 46, 24, 120, 620, 860, 900, 130}, sc[] = {1.04f, 1, 1.08f, 1, 1.28f, 1.75f, 1.08f, 1.22f, 1.5f}; if (k == FOE_SHIELD) f.shield = 1; if (k == FOE_DRONE) { float up = inRoom >= 0 ? 1.7f : 4; f.pos.y += up; f.home.y += up; } /* low under a ceiling */ f.hp = f.maxHp = hp[k] * (1 + story * .028f); f.rig.scale = sc[k]; f.yaw = rng.f(-PI, PI); f.cool = rng.f(.6f, 2.2f); f.strafe = rng.f() < .5f ? 1 : -1; f.rig.pos = f.pos; f.rig.fwd = yawDir(f.yaw); foes.push_back(f); burst(f.pos + V3{0,1,0}, 8, AMBER, 3, .1f, .4f, true, 0);
 }
+// The street fights too: a hard knock into a wall leaves them hanging there in thread, and one of them thrown into another takes both down.
+void Game::scenery(Foe& f, V3 before, V3 wall) {
+    float s = len(flat(before)); if (f.dead || f.stuck > 0 || f.stun <= 0 || s < 9 || f.kind >= FOE_BRUTE) return;
+    if (len(wall) > .5f && dot(before, wall) < -8) {
+        f.hp -= 10 + std::min(s, 30.f); f.flash = 1; f.shield = 0; f.act = 0; f.vel = {}; f.stuck = 2.4f; f.tied = f.stun = 2.6f; f.yaw = yawOf(wall); V3 at = f.pos + V3{0,1.1f,0} - wall * .3f;
+        sfx(S_SLAM, .8f, 1.2f); sfx(S_LATCH, .7f); shake = std::max(shake, .45f); hitStop = .05f; burst(at, 16, {.62f,.57f,.50f}, 6, .22f, .5f, false); burst(at, 10, {.92f,.94f,.96f}, 4, .08f, .6f, true, 1); p.focusBar = std::min(100.f, p.focusBar + 6); hits++; hitT = 2.8f;
+        if (!wallTold) { wallTold = true; note("Stuck to the wall. Knock them into things."); } if (f.hp <= 0) killFoe(f); return; }
+    for (Foe& o : foes) if (&o != &f && !o.dead && o.kind < FOE_BRUTE && o.stuck <= 0 && len(o.pos - f.pos) < 1.35f) {
+        V3 d = norm(flat(before)); o.hp -= 14; f.hp -= 8; o.flash = f.flash = 1; o.shield = 0; o.act = 0; o.vel = d * (s * .7f) + V3{0,4.5f,0}; o.stun = 1.4f; o.air = true; f.vel = before * .25f + V3{0,2,0}; sfx(S_HEAVY, .8f, .9f); shake = std::max(shake, .35f); impact(o.pos + V3{0,1.1f,0}, .6f, {1.f,.90f,.72f}); hits++; hitT = 2.8f;
+        if (o.hp <= 0) killFoe(o); if (f.hp <= 0) killFoe(f); return; }
+}
 void Game::stepFoes(float dt) {
     int busy = 0; for (Foe& f : foes) busy += !f.dead && f.act > 0; warn = 0;
     if (inRoom >= 0) { const Room& k = rooms.r[inRoom]; const float x = k.size.x / 2 - .5f, z = k.size.z / 2 - .5f; for (Foe& f : foes) { V3 q = f.pos - k.o; f.pos = k.o + V3{clampf(q.x, -x, x), clampf(q.y, 0, k.size.y - .5f), clampf(q.z, -z, z)}; } } // nobody leaves through a wall
@@ -134,7 +145,7 @@ void Game::stepFoes(float dt) {
         }
         for (Foe& o : foes) if (&o != &f && !o.dead) { V3 s = flat(f.pos - o.pos); float l = len(s); if (l < 1.3f && l > .01f) f.pos += s / l * (1.3f - l) * 4 * dt; }
         if (p.move != Move::Zip && p.move != Move::Swing && fabsf(p.pos.y - f.pos.y) < 1.7f * sc) { V3 s = flat(p.pos - f.pos); float l = len(s), room = .40f + .44f * sc; if (l < room) { V3 n = l > .02f ? s / l : yawDir(f.yaw), none{}; float push = (room - l) * damp(22, dt), me = sc > 1.3f ? .85f : .5f; p.pos += n * (push * me); f.pos -= n * (push * (1 - me)); collide(p.pos, none, .40f, 1.7f, nullptr, nullptr); } }
-        f.pos += f.vel * dt; collide(f.pos, f.vel, .42f * sc, 1.75f * sc, &wall, &ground); if (ground) { f.air = false; if (f.stun > 0) f.vel = f.vel * (1 - 4 * dt); }
+        if (f.stuck > 0) { f.stuck -= dt; f.vel = {}; } V3 before = f.vel; f.pos += f.vel * dt; collide(f.pos, f.vel, .42f * sc, 1.75f * sc, &wall, &ground); scenery(f, before, wall); if (f.dead) continue; if (ground) { f.air = false; if (f.stun > 0) f.vel = f.vel * (1 - 4 * dt); }
         if (f.pos.y < f.home.y - 9) { if (isBoss(f.kind)) { f.pos = f.home + V3{0,.2f,0}; f.vel = {}; f.act = 0; f.cool = 1; } else { f.hp = 0; killFoe(f); continue; } }
         if (f.kind == FOE_GADFLY && inStage(ST_LOSE)) f.hp = std::max(f.hp, f.maxHp * .4f);
         r.set(an); r.phase = ph; r.pos = f.pos; r.fwd = yawDir(f.yaw); r.up = {0,1,0}; r.update(dt, len(flat(f.vel)), an == Anim::Punch2 ? 28 : an == Anim::Run || an == Anim::Walk ? 20 : 11);
