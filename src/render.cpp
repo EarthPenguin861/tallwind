@@ -161,6 +161,8 @@ void Renderer::common(GLuint p) {
 }
 void Renderer::end() {
     const int fullW = w, fullH = h; w = std::max(64, int(fullW * res) & ~7); h = std::max(36, int(fullH * res) & ~3);
+    // First of all: the shadow pass below draws the room too, and the Apple TV crashes on a buffer that is still empty.
+    if (room >= 0 && roomTime[room] != timeIndex) { Room& k = rooms.r[room]; k.bake(timeIndex); roomTime[room] = timeIndex; glBindBuffer(GL_ARRAY_BUFFER, roomVbo[room]); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(k.v.size() * sizeof(RVtx)), k.v.data(), GL_STATIC_DRAW); }
     V3 sun = norm(TIMES[timeIndex].sun); GLenum depthAtt = GL_DEPTH_ATTACHMENT;
     if (!insts.empty()) upload(instVbo, insts.data(), insts.size() * sizeof(Inst));
     glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE); glDepthFunc(GL_LEQUAL); glDisable(GL_BLEND); glDisable(GL_SCISSOR_TEST); glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
@@ -176,7 +178,6 @@ void Renderer::end() {
         glUseProgram(pCityD); um(pCityD, "uVp", nearVp); if (room < 0) drawCity(nearVp, 0); else if (rooms.r[room].sky) { glUseProgram(pRoomD); um(pRoomD, "uVp", nearVp); glDisable(GL_CULL_FACE); drawRoom(true); glEnable(GL_CULL_FACE); } glUseProgram(pBodyD); um(pBodyD, "uVp", nearVp); drawBodies(pBodyD, true); glUseProgram(pCarD); um(pCarD, "uVp", nearVp); drawCars(pCarD);
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
-    if (room >= 0 && roomTime[room] != timeIndex) { Room& k = rooms.r[room]; k.bake(timeIndex); roomTime[room] = timeIndex; glBindBuffer(GL_ARRAY_BUFFER, roomVbo[room]); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(k.v.size() * sizeof(RVtx)), k.v.data(), GL_STATIC_DRAW); }
     V3 key{0,1,0}, keyC{}, at[3], col[3]; if (room >= 0) { const Room& k = rooms.r[room]; std::vector<std::pair<float, int>> o; for (size_t i = 0; i < k.lamps.size(); i++) { V3 d = k.lamps[i].p + k.o - focus; o.push_back({-(k.lamps[i].col.x + k.lamps[i].col.y + k.lamps[i].col.z) / (dot(d, d) + 1.f), int(i)}); } std::sort(o.begin(), o.end()); for (int i = 0; i < 3 && i < int(o.size()); i++) { const Lamp& l = k.lamps[o[i].second]; at[i] = l.p + k.o; col[i] = l.col; } if (!o.empty()) { V3 d = at[0] - focus - V3{0,1.2f,0}; key = norm(d); keyC = col[0] / (dot(d, d) + .8f) * .75f; } }
     glBindFramebuffer(GL_FRAMEBUFFER, msFbo); glViewport(0, 0, w, h); { float k = skip('g') ? .5f : 0; glClearColor(k, k, k, 1); } glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     GLuint texs[] = {farTex, nearTex, noise}; for (int i = 0; i < 3; i++) { glActiveTexture(GL_TEXTURE0 + i); glBindTexture(GL_TEXTURE_2D, texs[i]); } glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, surf); glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_3D, grain); glActiveTexture(GL_TEXTURE0);
