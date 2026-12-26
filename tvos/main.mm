@@ -112,8 +112,10 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     double avg = _work / _frames, want = _half ? 1 / 30.0 : 1 / 60.0, cpu = _cpu / _frames * 1000; _work = _cpu = 0; _frames = 0;
     if (gMeasure) { char s[96]; snprintf(s, 96, "%.1f fps, picture %d%%, code %.1f ms, %d draws", 1 / avg, int(gfx.res * 100 + .5f), cpu, gfx.drawCalls); game.meter = s; }
     if (gTest) { testSay(playtest::fmt("speed place %d: %.1f fps, picture %d%%, code %.1f ms, %d draws, loudest sound %.2f", spot, 1 / avg, int(gfx.res * 100 + .5f), cpu, gfx.drawCalls, gLoud)); gLoud = 0; }
-    if (avg > want * 1.08) { _good = 0; if (gfx.res > .56f) gfx.res = MAX(.55f, gfx.res - .08f); else if (!_half) { _half = YES; gfx.res = .85f; _link.preferredFramesPerSecond = 30; } }
-    else if (++_good > 6 && gfx.res < 1) { gfx.res = MIN(1.f, gfx.res + .04f); _good = 0; }
+    // Sharpness follows the speed. A big miss is answered with a big step, and the level that failed is not tried again in this place.
+    static int place = -2; static float ceiling = 1; if (game.inRoom != place) { place = game.inRoom; ceiling = 1; _good = 0; if (place >= 0) gfx.res = MIN(gfx.res, .73f); }
+    if (avg > want * 1.08) { _good = 0; if (gfx.res > .56f) { ceiling = MAX(.55f, gfx.res - .08f); gfx.res = MAX(.55f, gfx.res - (avg > want * 1.25 ? .20f : .08f)); } else if (!_half) { _half = YES; gfx.res = .85f; _link.preferredFramesPerSecond = 30; } }
+    else if (++_good > 6 && gfx.res < ceiling) { gfx.res = MIN(ceiling, gfx.res + .04f); _good = 0; }
     static int n = 0; if (++n % 12 == 1) NSLog(@"Tallwind: %.1f fps, scale %.2f, %d calls", 1 / avg, gfx.res, gfx.drawCalls);
 }
 @end
