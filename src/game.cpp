@@ -58,7 +58,7 @@ void Game::attack() {
     p.combo++; p.comboT = .9f; p.move = Move::Attack; p.stateT = 0; p.struck = false; p.target = t; p.yankT = 0; sfx(S_WHOOSH, .6f, rng.f(.95f, 1.15f)); if (t < 0) p.vel += yawDir(p.yaw) * 4;
 }
 void Game::yank() {
-    int t = pickFoe(26, .1f); if (t < 0) t = pickFoe(26, -1); if (t < 0) { if (noAnchor <= 0) { noAnchor = .4f; sfx(S_UI, .4f, .7f); } return; } Foe& f = foes[t]; V3 to = p.pos - f.pos; if (!city.sees(p.pos + V3{0,1.3f,0}, f.pos + V3{0,1.3f,0})) return;
+    int t = pickFoe(26, .1f); if (t < 0) t = pickFoe(26, -1); if (t < 0) { if (stringLine()) return; if (noAnchor <= 0) { noAnchor = .4f; sfx(S_UI, .4f, .7f); } return; } Foe& f = foes[t]; V3 to = p.pos - f.pos; if (!city.sees(p.pos + V3{0,1.3f,0}, f.pos + V3{0,1.3f,0})) return;
     p.yaw = yawOf(flat(-to)); p.move = Move::Attack; p.combo = 0; p.stateT = 0; p.struck = true; p.target = t; p.yankT = .34f; p.yankTo = f.pos + V3{0, 1.2f * f.rig.scale, 0}; sfx(S_SHOOT); p.vel = {};
     if (f.kind >= FOE_BRUTE) { p.vel = norm(-to) * std::min(26.f, len(to) * 2.6f) + V3{0,3,0}; f.stun = std::max(f.stun, .3f); } else { float d = len(to); f.vel = norm(to) * clampf(d * 2.7f, 8, 34) + V3{0,5,0}; f.stun = 1.5f; f.air = true; f.act = 0; if (f.shield) { f.shield = 0; } if (f.kind == FOE_DRONE) f.hp = std::min(f.hp, 8.f); } sfx(S_LATCH, .8f);
 }

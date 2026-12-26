@@ -26,6 +26,19 @@ static void scenery(const Say& say) { // knocked into a wall, and thrown into ea
     { quiet(); game.reset(st); V3 at{w.p.x - 4, .3f, -230}; game.spawn(FOE_BRUTE, at); Foe& f = game.foes[0]; f.stun = 1.5f; f.vel = {24, 3, 0}; run(20); line("the big ones do not stick", game.foes[0].stuck <= 0, game.foes[0].stuck); }
     quiet(); game.reset(st); (void)p;
 }
+static void lines(const Say& say) { // a line strung from roof to roof: ride it, jump off it, catch it again
+    Player& p = game.p; auto line = [&](const char* what, bool good, float v) { say(fmt("line  %s  %s  %.1f", good ? "ok  " : "FAIL", what, v)); };
+    auto run = [&](int n, Pad q = Pad()) { for (int f = 0; f < n; f++) game.frame(q, DT); }; Pad y; y.y = true; Pad a; a.a = true;
+    int strung = 0, arrived = 0, blocked = 0; float fast = 0, off = 0; V3 good{}; float goodYaw = 0; bool have = false;
+    for (int spot = 0; spot < 9; spot++) for (int k = 0; k < 8; k++) {
+        V3 at{PITCH * (spot % 3 - 1) + PITCH * .5f, 0, PITCH * (spot / 3 - 4) + PITCH * .5f}; at.y = city.floorAt(at + V3{0, 400, 0}); if (at.y < 6) continue; quiet(); game.zipLines.clear(); game.reset(at); game.camYaw = p.yaw = k * PI / 4; game.camPitch = .1f; run(14); if (!game.lineReady()) continue;
+        V3 to = game.zipSpot; float yaw = game.camYaw; run(2, y); if (p.move != Move::Line) { blocked++; continue; } strung++; float top = 0; for (int f = 0; f < 720 && p.move == Move::Line; f++) { run(1); top = std::max(top, fabsf(p.lineV)); } fast = std::max(fast, top); float d = len(p.pos - to); off = std::max(off, d); if (d < 1.5f) { arrived++; if (!have || len(to - at) > 30) { have = true; good = at; goodYaw = yaw; } } }
+    line("strings lines between roofs", strung >= 4, strung); line("every ride ends on the marked ledge", strung && arrived == strung, off); line("a downhill line is quick", fast > 14, fast); say(fmt("line  note  %d had something in the way", blocked)); if (!have) return;
+    auto start = [&] { quiet(); game.zipLines.clear(); game.reset(good); game.camYaw = p.yaw = goodYaw; game.camPitch = .1f; run(14); run(2, y); };
+    start(); run(30); run(1, a); line("jumping off keeps the speed", p.move == Move::Air && len(flat(p.vel)) > 7 && p.vel.y > 5, len(flat(p.vel)));
+    start(); run(30); { V3 h = p.pos; Pad b; b.b = true; run(1, b); line("B lets go", p.move == Move::Air, 0); p.pos = h + V3{0, 2, 0}; p.vel = {0, -1, 0}; p.lineT = 0; int n = 0; while (p.move == Move::Air && n++ < 60) run(1); line("falling onto it catches it", p.move == Move::Line, n); }
+    int tied = 0; for (int k = 0; k < 5; k++) { quiet(); game.reset(good); game.camYaw = p.yaw = goodYaw; game.camPitch = .1f; run(14); run(2, y); tied += p.move == Move::Line; } line("a fourth line replaces the first", tied == 5 && game.zipLines.size() == 3, float(game.zipLines.size())); game.zipLines.clear(); quiet(); game.reset({});
+}
 static void turns(const Say& say) { // one thread per press through hard turns, pressing again after each arc
     Player& p = game.p; for (float deg : {45.f, 90.f, 135.f, 180.f}) { int made = 0, extra = 0; float mean = 0; int n = 0; for (int k = 0; k < 8; k++) { int s = k & 1 ? 1 : -1; drop({PITCH * (k - 4), 48.f + k % 3 * 14, -230 + k * 17.f}, {0, 0, 24}); float yaw = 0; bool got = false, was = false; int th = 0, pr = 0; Move m = p.move; const int at = 100 + k % 5 * 9; for (int f = 0; f < at + 330; f++) { if (f == at) yaw = s * deg * PI / 180; float a = wrapPi(yaw - game.camYaw); Pad q; q.lx = -sinf(a); q.ly = cosf(a); q.rx = clampf(-a, -1, 1); q.r2 = f > 2 && !(p.move != Move::Swing && !p.released); pr += q.r2 && !was; was = q.r2; game.frame(q, DT); th += p.move == Move::Swing && m != Move::Swing; m = p.move; if (f > at) { mean += len(p.vel); n++; got = got || fabsf(wrapPi(yaw - yawOf(flat(p.vel)))) < .6f; } } made += got; extra += th > pr; } say(fmt("turn  %3.0f degrees: %d of 8 made it, %d with extra threads, mean speed %.0f", deg, made, extra, mean / n)); }
 }
@@ -49,11 +62,12 @@ static int story(const Say& say, int from, int to) { // every chapter in order, 
         for (int k = 0; k < 60 * 60 && (game.screen == Screen::Credits || game.screen == Screen::Scene); k++) game.frame(bot.step(k), DT); done += won; say(fmt("story %s chapter %d %s, %d tries, %d s, %d hits", won ? "ok  " : "FAIL", ch + 1, CHAPTERS[ch].name, tries, f / 60, hurts)); if (!won) game.story = ch + 1; }
     return done;
 }
-static constexpr int PICS = 8;
+static constexpr int PICS = 9;
 static const char* picture(int i) { // the same view on both machines
-    static const char* name[PICS] = {"street", "roof", "swing", "home", "contract", "records", "lab", "night"}; Player& p = game.p; quiet(); game.lines.clear(); game.lineT = 0; if (game.inRoom >= 0) game.leaveRoom(true); game.cur = -1; gfx.timeIndex = i == 7 ? 3 : 0; auto run = [&](int n, Pad q = Pad()) { for (int k = 0; k < n; k++) game.frame(q, DT); };
+    static const char* name[PICS] = {"street", "roof", "swing", "home", "contract", "records", "lab", "night", "line"}; Player& p = game.p; quiet(); game.lines.clear(); game.lineT = 0; if (game.inRoom >= 0) game.leaveRoom(true); game.cur = -1; gfx.timeIndex = i == 7 ? 3 : 0; auto run = [&](int n, Pad q = Pad()) { for (int k = 0; k < n; k++) game.frame(q, DT); };
     if (i == 0) { game.reset({PITCH + 13, .3f, -20}); p.yaw = game.camYaw = 0; run(40); } if (i == 1 || i == 7) { game.reset(city.landmarks[0]); game.camYaw = p.yaw = .8f; run(40); }
     if (i == 2) { drop({PITCH * -2, 90, -230}, {0, 0, 24}); Pad q; q.ly = 1; q.r2 = true; run(3); run(38, q); } if (i == 3 || i == 4) { game.enterRoom(PL_FLAT); run(30); } if (i == 4) { int k = 0; while (FINDS[k].place != PL_FLAT) k++; game.lookAt = k; game.lookT = 0; game.lookYaw = 0; game.lookPitch = .12f; game.turnedIt = false; game.screen = Screen::Look; run(60); }
+    if (i == 8) for (int k = 0; k < 72 && p.move != Move::Line; k++) { int spot = k / 8; V3 at{PITCH * (spot % 3 - 1) + PITCH * .5f, 0, PITCH * (spot / 3 - 4) + PITCH * .5f}; at.y = city.floorAt(at + V3{0, 400, 0}); if (at.y < 6) continue; quiet(); game.zipLines.clear(); game.reset(at); game.camYaw = p.yaw = k % 8 * PI / 4; game.camPitch = .1f; run(14); Pad q; q.y = true; if (game.lineReady() && len(flat(game.zipSpot - at)) > 30) { run(2, q); run(50); } }
     if (i == 5) { game.enterRoom(PL_RECORDS); run(30); } if (i == 6) { game.enterRoom(PL_LAB); run(30); } game.toastT = 0; return name[i];
 }
 }
