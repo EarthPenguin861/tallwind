@@ -86,7 +86,14 @@ Pose animPose(Anim a, float ph, float speed) {
     return p;
 }
 void Rig::update(float dt, float speed, float blend) {
-    time += dt; pose = mixPose(pose, animPose(cur, phase, speed), damp(blend, dt)); solve();
+    time += dt; pose = mixPose(pose, animPose(cur, phase, speed), damp(blend, dt)); solve(); swing(dt);
+}
+// Hair is a pendulum hung from the head: it lags when the head sets off, streams back at speed, lifts in a fall and swings past when the head stops.
+void Rig::swing(float dt) {
+    if (dt <= 0) return; V3 h = at(J_HEAD, {0,.06f,-.07f}); if (!swayOn || len(h - headWas) > 2.5f) { swayOn = true; headWas = h; headV = swayV = sway = {}; gust = pos.x * 1.7f + pos.z; return; }
+    V3 v = (h - headWas) * (1 / dt), jolt = v - headV; headWas = h; headV = v; gust += dt; if (float l = len(jolt); l > 12) jolt = jolt * (12 / l); swayV -= jolt * .30f;
+    V3 want = v * -.0060f + V3{sinf(gust * 1.3f) + .5f * sinf(gust * 3.1f), 0, cosf(gust * 1.1f) + .5f * sinf(gust * 2.7f)} * .0045f; if (float l = len(want); l > .10f) want = want * (.10f / l);
+    int n = std::max(1, int(ceilf(dt * 120))); float e = dt / n; for (int i = 0; i < n; i++) { swayV += ((want - sway) * 120 - swayV * 7.5f) * e; sway += swayV * e; } sway.y = clampf(sway.y, -.03f, .06f); if (float l = len(sway); l > .12f) { V3 d = sway / l; sway = d * .12f; float out = dot(swayV, d); if (out > 0) swayV -= d * out; }
 }
 void Rig::solve() {
     V3 y = norm(up, {0,1,0}), x = norm(cross(y, fwd), {1,0,0}), z = cross(x, y);

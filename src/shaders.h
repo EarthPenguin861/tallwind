@@ -151,9 +151,10 @@ void main(){vec3 n=normalize(vN),v=normalize(vP-uEye),c=vC,em=vec3(0.);float gl=
  if(gl>.02){float b=dot(L,vec3(.33)),sp=0.;vec3 sc=vec3(0.);for(int i=0;i<3;i++){vec3 l=uLamp[i]-vP;float d2=dot(l,l);vec3 hv=normalize(l*inversesqrt(d2)-v);float s=max(dot(n,hv),0.);s=pow(s,mix(14.,130.,gl*gl));sc+=uLampC[i]*(s/(d2+1.2));sp+=s;}col+=(m==5?c*2.:vec3(1.))*sc*gl*min(b*3.,1.)*(.25+gl*1.1);col+=L*gl*(.05+.55*pow(1.-ndv,4.))*(m==5?c*1.6+.05:vec3(.55));}
  col+=uTint*uGlow*(.10+.90*pow(1.-ndv,2.));o=tone(col);}
 )";
-#define SKIN "layout(location=0)in vec3 aP;layout(location=1)in vec4 aN;layout(location=2)in uvec4 aJ;layout(location=3)in uvec4 aX;uniform mat4 uVp;uniform mat4 uB[16];mat4 sk(){float w=float(aJ.z)/255.;return uB[aJ.x]*w+uB[aJ.y]*(1.-w);}\n"
-static const char* BODYD_V = SKIN "void main(){gl_Position=uVp*(sk()*vec4(aP,1.));}";
-static const char* BODY_V = SKIN "uniform vec3 uPal[8];uniform float uGlow;out vec3 vP,vN,vC,vB;out vec2 vA;flat out float vG;flat out int vM;void main(){mat4 m=sk();vec4 p=m*vec4(aP,1.);vP=p.xyz;vN=mat3(m)*aN.xyz;vC=uPal[aJ.w];vB=aP;vA=vec2(aX.yz)/255.;vM=int(aX.x);vG=vM==7?uGlow:0.;gl_Position=uVp*p;}";
+#define SKIN "layout(location=0)in vec3 aP;layout(location=1)in vec4 aN;layout(location=2)in uvec4 aJ;layout(location=3)in uvec4 aX;uniform mat4 uVp;uniform mat4 uB[16];mat4 sk(){float w=float(aJ.z)/255.;return uB[aJ.x]*w+uB[aJ.y]*(1.-w);}\n" \
+ "uniform vec3 uSway;uniform vec4 uHead;vec3 hang(vec3 p){float k=float(aX.w)/255.;if(k>0.){float a=k*k*(3.-2.*k);p+=uSway*a*(1.+.16*sin(aP.x*47.+1.)*sin(aP.z*39.+aP.x*21.));vec2 f=p.xz-uHead.xz;p.xz+=f/max(length(f),.02)*max(uSway.y,0.)*a*1.1;vec3 d=p-uHead.xyz;float l=length(d);if(l<uHead.w)p=uHead.xyz+d*(uHead.w/max(l,.001));}return p;}\n"
+static const char* BODYD_V = SKIN "void main(){gl_Position=uVp*vec4(hang((sk()*vec4(aP,1.)).xyz),1.);}";
+static const char* BODY_V = SKIN "uniform vec3 uPal[8];uniform float uGlow;out vec3 vP,vN,vC,vB;out vec2 vA;flat out float vG;flat out int vM;void main(){mat4 m=sk();vec4 p=m*vec4(aP,1.);p.xyz=hang(p.xyz);vP=p.xyz;vN=mat3(m)*aN.xyz;vC=uPal[aJ.w];vB=aP;vA=vec2(aX.yz)/255.;vM=int(aX.x);vG=vM==7?uGlow:0.;gl_Position=uVp*p;}";
 // People, robots and cars. Each material has its own weave or grain, sheen and reflection.
 static const char* BODY_F = R"(
 in vec3 vP,vN,vC,vB;in vec2 vA;flat in float vG;flat in int vM;out vec4 o;
@@ -161,7 +162,7 @@ in vec3 vP,vN,vC,vB;in vec2 vA;flat in float vG;flat in int vM;out vec4 o;
 const vec4 G[10]=vec4[10](vec4(1.,0.,.25,0.),vec4(0.,1.,.3,0.),vec4(0.,.0,.5,.12),vec4(0.,0.,.4,.8),vec4(0.),vec4(0.,.25,.35,0.),vec4(0.,0.,.2,1.),vec4(0.),vec4(.75,0.,.6,.3),vec4(.35,.55,.2,0.));
 const vec4 S[10]=vec4[10](vec4(.15,.0003,14.,.10),vec4(.10,.0003,26.,.22),vec4(.10,.0000,80.,.55),vec4(.24,.0002,46.,1.1),vec4(0.,0.,320.,2.6),vec4(.035,.0001,18.,.13),vec4(.46,.0004,9.,.055),vec4(0.,0.,10.,0.),vec4(.26,.0006,9.,.05),vec4(.12,.0004,26.,.22)); // contrast, bump, gloss, sheen
 const float R[10]=float[10](.015,.05,.17,.62,.16,.025,.03,0.,.01,.05);
-uniform vec3 uFill,uKey,uKeyC;void main(){vec3 n=normalize(vN),v=normalize(vP-uEye),c=vC;vec4 s=S[vM];float open=vA.x,edge=vA.y;
+uniform vec3 uFill,uKey,uKeyC;void main(){vec3 n=normalize(vN),v=normalize(vP-uEye),c=vC;vec4 s=S[vM];float open=vM==6?mix(1.,vA.x,.55):vA.x,edge=vA.y;
  vec3 gu=vB*(vM==0?74.:vM==8?62.:vM==5?46.:vM==1?26.:15.);if(vM==6)gu=vec3(vB.x*58.,vB.y*9.,vB.z*34.);float far=smoothstep(.55,.06,max(length(dFdx(gu)),length(dFdy(gu)))*12.);vec4 g=texture(uGrain,gu);float h=dot(g,G[vM])/max(dot(G[vM],vec4(1.)),.01),big=texture(uGrain,vB*1.7+.3).b;
  if(vM==0||vM==8||vM==1){float w=texture(uGrain,vB*vec3(7.,3.6,7.)+.17).b+.5*texture(uGrain,vB*vec3(15.,9.,15.)).b;h+=w*(vM==1?.7:3.2);}
  if(s.y>0.){vec3 dx=dFdx(vP),dy=dFdy(vP);float hx=dFdx(h),hy=dFdy(h);vec3 r1=cross(dy,n),r2=cross(n,dx);float det=dot(dx,r1);n=normalize(abs(det)*n-s.y*(vM==0||vM==8?3.2:vM==5?1.6:4.)*(.15+.85*far)*sign(det)*(hx*r1+hy*r2)+n*1e-9);}

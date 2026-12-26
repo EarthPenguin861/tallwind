@@ -104,5 +104,6 @@ void hero(Figure&); void alex(Figure&); void priya(Figure&); void dez(Figure&); 
 void sculptBody(BodyKind kind, Model out[LEVELS]) {
     struct Plan { void (*make)(Figure&); int budget[LEVELS]; }; static const Plan P[BODY_COUNT] = { {hero, {60000, 27000, 5200}}, {alex, {46000, 19000, 3600}}, {priya, {44000, 16000, 3000}}, {dez, {44000, 16000, 3000}}, {sam, {42000, 16000, 3000}}, {junie, {42000, 16000, 3000}}, {voss, {46000, 16000, 3000}}, {weaver, {52000, 21000, 4000}},
         {gadfly, {54000, 22000, 4200}}, {glitch, {46000, 17000, 3200}}, {man, {26000, 7500, 1500}}, {woman, {26000, 7500, 1500}}, {sentry, {36000, 12000, 2400}}, {brute, {38000, 13000, 2600}}, {drone, {9000, 4200, 900}}, {riotShield, {2400, 1200, 300}}, {loomNode, {5000, 3000, 900}}, {threadSpool, {3000, 2600, 800}} };
-    Figure f; P[kind].make(f); f.finish(P[kind].budget, out);
+    static const int WHO[BODY_COUNT] = {0,1,2,3,4,5,6,6,7,8,9,10,-1,-1,-1,-1,-1,-1}; const int w = WHO[kind]; HEAD = w < 0 ? nullptr : &humans().who[size_t(w)]; BODY = kind == BODY_JUNIE ? nullptr : HEAD;
+    Figure f; P[kind].make(f); f.finish(P[kind].budget, out); BODY = HEAD = nullptr;
 }

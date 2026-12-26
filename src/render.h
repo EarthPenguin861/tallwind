@@ -43,7 +43,7 @@ struct Renderer {
     void thing(int kind, const M4& at, V3 light, float glow = 0) { things.push_back({kind, at, light, glow}); }
 private:
     struct ThingDraw { int kind; M4 at; V3 light; float glow; }; std::vector<ThingDraw> things; GLuint pRoom = 0, pRoomD = 0, roomVao[PLACE_N] = {}, roomVbo[PLACE_N] = {}, thingVao = 0; int roomTime[PLACE_N]; void drawRoom(bool depth);
-    struct BodyDraw { int kind; float skin[J_COUNT * 16]; Palette pal; V3 pos; };
+    struct BodyDraw { int kind; float skin[J_COUNT * 16]; Palette pal; V3 pos, sway, head; float headR = 0; };
     struct UiVtx { V2 p, uv; uint32_t c; }; struct UiCmd { int first, count; float clip[4]; bool clipped; };
     std::vector<BodyDraw> bodies; std::vector<Inst> insts; std::vector<FxVtx> fxA, fxG; std::vector<UiVtx> ui; std::vector<UiCmd> cmds;
     GLuint pAo = 0, pAoB = 0, aoFbo[2] = {}, aoTex[2] = {}, depFbo = 0, depTex = 0; bool aoOk = true, aoTried = false; GLuint rawDepth = 0; float nearDeep = 520, nearWide = 68;

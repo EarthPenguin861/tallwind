@@ -13,10 +13,11 @@ struct Rig {
     V3 pos, fwd{0,0,1}, up{0,1,0}; float scale = 1, flip = 0;
     M4 world[J_COUNT], skin[J_COUNT];
     bool ropeArm[2] = {false, false}; V3 ropeTo;    // arm aimed at the tether, [0] left
-    void set(Anim a) { if (a != cur) { cur = a; time = 0; } }
+    V3 sway, swayV, headWas, headV; bool swayOn = false; float gust = 0;    // how far the tips of the hair trail behind the head, in metres
+    void swing(float dt); void set(Anim a) { if (a != cur) { cur = a; time = 0; } }
     void update(float dt, float speed, float blend = 12);
     void solve();
     V3 at(Joint j, V3 off = {}) const { return world[j].point(off); }
 };
-struct BodyVtx { V3 p; uint32_t n; uint8_t joint[2], weight, color, mat, open, edge, pad; };
+struct BodyVtx { V3 p; uint32_t n; uint8_t joint[2], weight, color, mat, open, edge, loose; }; // loose: how freely it swings (hair)
 enum BodyKind { BODY_HERO, BODY_ALEX, BODY_PRIYA, BODY_DEZ, BODY_SAM, BODY_JUNIE, BODY_VOSS, BODY_WEAVER, BODY_GADFLY, BODY_GLITCH, BODY_MAN, BODY_WOMAN, BODY_SENTRY, BODY_BRUTE, BODY_DRONE, BODY_SHIELD, BODY_NODE, BODY_SPOOL, BODY_COUNT }; // cast in story order; from BODY_DRONE on, props in one piece

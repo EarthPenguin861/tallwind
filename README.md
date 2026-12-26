@@ -24,3 +24,7 @@ Hero, world and story by EarthPenguin861. The project was first called Tallwind,
 - `tools/` the scripts that baked the font atlas and the icon.
 
 The interface font is Cantarell (SIL Open Font License 1.1).
+
+## Credits
+
+The people are shaped over the MakeHuman base mesh and targets, which the MakeHuman project released as CC0. `tools/human.py` turns them into `models/human.bin`; the clothes, armour, hair, faces' details and characters are this project's own.

@@ -116,7 +116,7 @@ void Renderer::upload(GLuint vbo, const void* d, size_t n) { glBindBuffer(GL_ARR
 void Renderer::begin(V3 f) { focus = f; bodies.clear(); insts.clear(); things.clear(); fxA.clear(); fxG.clear(); ui.clear(); cmds.clear(); cmds.push_back({0, 0, {}, false}); drawCalls = 0;
     cam.f = norm(cam.at - cam.eye); cam.r = norm(cross(cam.f, cam.up)); cam.u = cross(cam.r, cam.f); cam.view = lookAt(cam.eye, cam.at, cam.up); cam.proj = perspective(cam.fov, 16.f / 9, .15f, 3000); cam.vp = cam.proj * cam.view; }
 void Renderer::body(BodyKind k, const Rig& r, const Palette& p) {
-    BodyDraw d; d.kind = k; memcpy(d.skin, r.skin, sizeof d.skin); d.pal = p; d.pos = r.pos; for (V3& c : d.pal.c) c = c * c; bodies.push_back(d);
+    BodyDraw d; d.kind = k; memcpy(d.skin, r.skin, sizeof d.skin); d.pal = p; d.pos = r.pos; d.sway = r.sway; d.head = r.at(J_HEAD, {0,.165f,-.022f}); d.headR = .086f * r.scale; for (V3& c : d.pal.c) c = c * c; bodies.push_back(d);
 }
 void Renderer::prop(BodyKind k, const M4& at, const Palette& p, V3 pos) { BodyDraw d; d.kind = k; d.pal = p; d.pos = pos; for (V3& c : d.pal.c) c = c * c; memcpy(d.skin, at.m, 64); bodies.push_back(d); } // one piece: only the first joint is used
 bool Renderer::visible(V3 lo, V3 hi, const M4& m) const {
@@ -133,12 +133,12 @@ void Renderer::drawCity(const M4& vp, int part) { // part 0: everything, 1: wind
     for (auto& o : order) { const Chunk& c = city.chunks[o.second]; int skip = o.first > 230 ? c.fine : 0, first = part == 2 ? c.first + c.walls : c.first, n = part == 1 ? c.walls : (part == 2 ? c.count - c.walls : c.count) - skip; if (n) { glDrawElements(GL_TRIANGLES, n, GL_UNSIGNED_INT, (void*)(size_t(first) * 4)); drawCalls++; } }
 }
 void Renderer::drawBodies(GLuint p, bool depth, bool main) {
-    GLint b = loc(p, "uB"), pal = loc(p, "uPal"), gl = loc(p, "uGlow"); int last = -1;
+    GLint b = loc(p, "uB"), pal = loc(p, "uPal"), gl = loc(p, "uGlow"), sw = loc(p, "uSway"), hd = loc(p, "uHead"); int last = -1;
     for (const BodyDraw& d : bodies) {
         if (!visible(d.pos - V3{2,1,2}, d.pos + V3{2,4,2}, depth && !main ? nearVp : cam.vp)) continue;
         if (!depth && d.kind < BODY_DRONE) { V3 q = cam.eye - d.pos; if (hypotf(q.x, q.z) < .55f && q.y > -.3f && q.y < 2.3f) continue; } // nobody is seen from the inside
         float far = len(d.pos + V3{0,1,0} - cam.eye) * cam.fov; int l = depth ? 2 : far < (d.kind == BODY_HERO ? 5.f : closeUp) ? 0 : far < 17 ? 1 : 2; if (!bodyN[d.kind][l]) continue; if (d.kind * LEVELS + l != last) glBindVertexArray(bodyVao[d.kind][l]); last = d.kind * LEVELS + l;
-        glUniformMatrix4fv(b, d.kind >= BODY_DRONE ? 1 : J_COUNT, GL_FALSE, d.skin); if (!depth) { glUniform3fv(pal, 8, &d.pal.c[0].x); glUniform1f(gl, d.pal.glow); }
+        glUniformMatrix4fv(b, d.kind >= BODY_DRONE ? 1 : J_COUNT, GL_FALSE, d.skin); glUniform3f(sw, d.sway.x, d.sway.y, d.sway.z); glUniform4f(hd, d.head.x, d.head.y, d.head.z, d.headR); if (!depth) { glUniform3fv(pal, 8, &d.pal.c[0].x); glUniform1f(gl, d.pal.glow); }
         glDrawElements(GL_TRIANGLES, bodyN[d.kind][l], GL_UNSIGNED_SHORT, nullptr); drawCalls++;
     }
 }
