@@ -50,7 +50,7 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     [_gl renderbufferStorage:GL_RENDERBUFFER fromDrawable:layer];
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, _rb);
     glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_WIDTH, &_w); glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_HEIGHT, &_h);
-    city.build();
+    buildWorld();
     if (!gfx.init(_w, _h, 1280.f / _w)) NSLog(@"Tallwind: framebuffer incomplete");
     gfx.target = _fb; gfx.res = .85f; game.init(); _ready = _active = YES;
     NSLog(@"Tallwind: %dx%d, %s", _w, _h, glGetString(GL_RENDERER));
@@ -68,7 +68,7 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     for (int i = 0; i < playtest::PICS; i++) { std::string n = playtest::picture(i); game.draw(); glBindFramebuffer(GL_FRAMEBUFFER, _fb); glReadPixels(0, 0, _w, _h, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); GLenum e = glGetError(); if (FILE *f = fopen([testDir() stringByAppendingPathComponent:[NSString stringWithFormat:@"%s.ppm", n.c_str()]].UTF8String, "wb")) { fprintf(f, "P6\n%d %d\n255\n", _w, _h); std::vector<uint8_t> row(size_t(_w) * 3); for (int y = _h - 1; y >= 0; y--) { for (int x = 0; x < _w; x++) memcpy(&row[x * 3], &px[(size_t(y) * _w + x) * 4], 3); fwrite(row.data(), 1, row.size(), f); } fclose(f); } testSay(playtest::fmt("picture %s, GL error %x", n.c_str(), e)); }
     gfx.res = res; gBusy = true; NSTimeInterval began = NSDate.timeIntervalSinceReferenceDate;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ // the rules of the game, as fast as they will go, with nothing drawn
-        playtest::feel(testSay); playtest::turns(testSay); int done = playtest::story(testSay, 0, int(CHAPTERS.size())); testSay(playtest::fmt("story %d of %d chapters", done, int(CHAPTERS.size()))); testSay(playtest::fmt("time logic took %.0f s", NSDate.timeIntervalSinceReferenceDate - began));
+        roomCheck(testSay); playtest::feel(testSay); playtest::turns(testSay); int done = playtest::story(testSay, 0, int(CHAPTERS.size())); testSay(playtest::fmt("story %d of %d chapters", done, int(CHAPTERS.size()))); testSay(playtest::fmt("time logic took %.0f s", NSDate.timeIntervalSinceReferenceDate - began));
         dispatch_async(dispatch_get_main_queue(), ^{ gVoiceVol = voice; gSfxVol = sfxs; gMusicVol = tune; gBusy = false; self->_last = 0; [self startAudio]; testSay(playtest::fmt("sound engine %s", self->_audio.isRunning ? "running" : "NOT RUNNING")); }); });
 }
 - (void)startAudio {

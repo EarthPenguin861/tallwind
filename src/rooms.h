@@ -33,4 +33,4 @@ struct Plan {
     void box(V3 lo, V3 hi, V3 col, int mat, float bevel = 0); void cyl(V3 base, float r0, float r1, float h, int sides, V3 col, int mat, bool caps = true); void rod(V3 a, V3 b, float r, V3 col, int mat);
     void hard(V3 lo, V3 hi);                                                // blocks people, from the floor to chest height at least
 };
-void planRooms(Rooms& R); void planMore(Rooms& R); void planThings(Rooms& R);
+void buildWorld(); void planRooms(Rooms& R); void planMore(Rooms& R); void planThings(Rooms& R);

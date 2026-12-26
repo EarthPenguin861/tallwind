@@ -74,4 +74,6 @@ void Room::bake(int time) {
 void Rooms::setLock(int i, bool open) { // a locked door or lid slides away once
     Room& k = r[i]; k.open = open; if (k.leafBox < 0) return; Box& b = city.boxes[k.leafBox]; if (open) { b.lo = b.hi = {k.o.x, -900, k.o.z}; } else { b.lo = k.o + k.leafLo; b.hi = k.o + k.leafHi; k.slide = 0; }
 }
+// Everything both the Apple TV app and the Pi playtester must do before the renderer starts. Keep it the only way in.
+void buildWorld() { city.build(); rooms.build(); }
 void Rooms::build() { for (int i = 0; i < PLACE_N; i++) r[i].o = {-405.f + i % 10 * 90, 500, i / 10 * 110.f}; planRooms(*this); planMore(*this); planThings(*this); city.stamp.assign(city.boxes.size(), 0); }
