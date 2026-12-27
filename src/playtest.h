@@ -91,8 +91,8 @@ static const char* picture(int i) { // the same view on both machines
     if (i == 5) { game.enterRoom(PL_RECORDS); run(30); } if (i == 6) { game.enterRoom(PL_LAB); run(30); } game.toastT = 0; return name[i];
 }
 static bool tune(const Say& say, double (*clock)(), int n, int frames = 18) { // what each effect costs on this machine: fixed picture size, the best of two rounds. One line per call; false when there are no more
-    static const char* what[][2] = {{"x", "before"}, {"xg", "one copy where one shows"}, {"xz", "lighter soft shadows"}, {"xi", "plain reflections"}, {"xe", "lighter filtering"}, {"xj", "lighter corners"}, {"xgzi", "first three"}, {"xgziej", "all of them"}, {"xgziejy", "and no mirrors"}, {"xgziejn", "and no near shadows"}, {"xgziejs", "and no sky"}, {"xgziejc", "and no city"}, {"x", "before, again"}};
-    if (n >= int(sizeof what / sizeof *what)) { gfx.setSkip("x"); return false; }
+    static const char* what[][2] = {{LEAN, "as shipped"}, {LEAN "a", "no corner shading"}, {LEAN "n", "no near shadows"}, {LEAN "y", "no mirrors"}, {LEAN "d", "no people"}, {LEAN "c", "no city"}, {LEAN "q", "no glow"}, {LEAN "s", "no sky"}, {"x", "without the shortcuts"}, {LEAN, "as shipped, again"}};
+    if (n >= int(sizeof what / sizeof *what)) { gfx.setSkip(LEAN); return false; }
     const float res = gfx.res; gfx.res = .70f; gfx.setSkip(what[n][0]); std::string line = fmt("tune %-20s", what[n][1]); for (int spot : {0, 2, 3, 5}) { picture(spot); const char* name = picture(spot); for (int i = 0; i < 4; i++) game.draw(); gfx.flush(); double best = 1e9; for (int round = 0; round < 2; round++) { double a = clock(); for (int i = 0; i < frames; i++) { game.draw(); gfx.kick(); } gfx.flush(); best = std::min(best, (clock() - a) * 1000 / frames); } line += fmt("  %s %5.1f", name, best); } // code and drawing overlap, as in the game
     say(line + " ms"); gfx.res = res; return true;
 }

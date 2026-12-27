@@ -134,17 +134,19 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     if (gMeasure) { char s[96]; snprintf(s, 96, "%.1f fps, picture %d%%, code %.1f ms, %d draws", 1 / avg, int(gfx.res * 100 + .5f), cpu, gfx.drawCalls); game.meter = s; }
     if (gTest) { testSay(playtest::fmt("speed place %d: %.1f fps, picture %d%%, code %.1f ms, %d draws, loudest sound %.2f", spot, 1 / avg, int(gfx.res * 100 + .5f), cpu, gfx.drawCalls, gLoud)); gLoud = 0; }
     // Sharpness follows the speed. (Code time is no guide: once frames queue up it reads 16 ms, just waiting for the screen.)
-    // Every change gets one reading to settle. 30 fps is the last resort, and each new place starts again at 60.
-    static int place = -2, settle = 0, misses = 0; static float ceiling = 1;
-    if (game.inRoom != place) { place = game.inRoom; ceiling = 1; _good = misses = 0; settle = 1; if (_half) { _half = NO; gfx.res = .65f; _link.preferredFramesPerSecond = 60; } if (place >= 0) gfx.res = MIN(gfx.res, .69f); }
+    // Every change gets one reading to settle. 30 fps is the last resort, for places that stay under about 42; after a while it tries 60 again.
+    static int place = -2, settle = 0, misses = 0, held = 0, patience = 10; static float ceiling = 1; const float least = .50f;
+    if (game.inRoom != place) { place = game.inRoom; ceiling = 1; _good = misses = held = 0; patience = 10; settle = 1; if (_half) { _half = NO; gfx.res = .65f; _link.preferredFramesPerSecond = 60; } if (place >= 0) gfx.res = MIN(gfx.res, .69f); }
     else if (settle > 0) settle--;
+    else if (_half && ++held >= patience) { held = misses = _good = 0; patience = MIN(patience * 2, 60); _half = NO; ceiling = .7f; gfx.res = .55f; settle = 1; _link.preferredFramesPerSecond = 60; }
     else {
         bool miss = avg > want * 1.08; if (!miss) misses = 0;
         if (miss) {
             _good = 0;
-            if (gfx.res > .56f) { ceiling = MAX(.55f, gfx.res - .04f); gfx.res = MAX(.55f, gfx.res - (avg > want * 1.25 ? .12f : .08f)); settle = 1; }
-            else if (!_half && ++misses >= 4) { _half = YES; ceiling = gfx.res = .85f; settle = 1; _link.preferredFramesPerSecond = 30; }
+            if (gfx.res > least + .01f) { ceiling = MAX(least, gfx.res - .04f); gfx.res = MAX(least, gfx.res - (avg > want * 1.25 ? .12f : .08f)); settle = 1; }
+            else if (!_half && avg > want * 1.42 && ++misses >= 4) { held = 0; _half = YES; ceiling = gfx.res = .85f; settle = 1; _link.preferredFramesPerSecond = 30; }
         } else if (++_good > 6 && gfx.res < ceiling) { gfx.res = MIN(ceiling, gfx.res + .04f); _good = 0; }
+        else if (_good > 20 && ceiling < 1) { ceiling = MIN(1.f, ceiling + .04f); _good = 0; } // one slow moment should not cost sharpness for good
     }
     static int n = 0; if (++n % 12 == 1) NSLog(@"Tallwind: %.1f fps, scale %.2f, %d calls", 1 / avg, gfx.res, gfx.drawCalls);
 }

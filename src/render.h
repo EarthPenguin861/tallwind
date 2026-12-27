@@ -14,6 +14,9 @@ struct Camera { V3 eye, at, up{0,1,0}; float fov = 1.1f; M4 view, proj, vp; V3 f
 struct TimeOfDay { const char* name; V3 sun; V3 sunCol, zenith, horizon, ambient; float fog, lights, exposure; };
 extern const TimeOfDay TIMES[4];
 enum Font { F_REG, F_BOLD };
+// The drawing shortcuts the Apple TV HD needs, each timed there and compared by eye: edges smoothed in the final pass (x), one texture copy
+// where only one shows (g), fewer taps along soft shadows (z), reflected people without weave or pores (i), lighter filtering (e), lighter corners (j).
+#define LEAN "xgziej"
 struct Renderer {
     int outW = 0, outH = 0, w = 0, h = 0; float fill = 0; float res = 1; // res: share of the internal size in use, .55 to 1
     GLuint target = 0;

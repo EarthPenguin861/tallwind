@@ -10,7 +10,7 @@ const TimeOfDay TIMES[4] = {
     {"Sunset",    {-.80f,.20f,.56f}, {2.7f,1.22f,.50f}, {.11f,.13f,.29f}, {.92f,.47f,.28f}, {.33f,.28f,.38f}, .0014f, .55f, .88f},
     {"Night",     {.50f,.62f,-.60f}, {.24f,.33f,.52f},  {.008f,.011f,.036f},{.040f,.052f,.105f},{.060f,.074f,.135f}, .0013f, 1, 1.9f},
 };
-static std::string gSkip = getenv("TW_SKIP") ? getenv("TW_SKIP") : "x"; // x: edges are smoothed in the final pass instead of by multisampling
+static std::string gSkip = getenv("TW_SKIP") ? getenv("TW_SKIP") : LEAN; // see LEAN in render.h
 static bool skip(char c) {
     return gSkip.find(c) != std::string::npos; // benchmark switches
 }
