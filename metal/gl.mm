@@ -19,7 +19,7 @@ struct Attr { bool on = false, norm = false, whole = false; int n = 0; GLenum ty
 struct Vao { Attr a[8]; GLuint ebo = 0; };
 struct Fbo { GLuint color = 0, depth = 0; bool clearC = false, clearD = false, drop = false, begun = false, screen = false; float bg[4] = {}; };
 struct Loc { std::string name; int type = 0, count = 0, v = -1, f = -1, unit = 0; };
-struct Prog { const MFunc *v = nullptr, *f = nullptr; id<MTLFunction> vf, ff; std::vector<uint8_t> vb, fb; bool vd = true, fd = true; std::vector<Loc> loc; std::unordered_map<std::string, int> at; int flip = -1; std::vector<std::pair<int, int>> tex; }; // tex: slot in the shader, uniform that names its unit
+struct Prog { const MFunc *v = nullptr, *f = nullptr; id<MTLFunction> vf, ff; std::vector<uint8_t> vb, fb; bool vd = true, fd = true; std::vector<Loc> loc; std::unordered_map<std::string, int> at; int flip = -1; struct Use { int at, loc; bool sampler; }; std::vector<Use> tex; }; // slot in the shader, uniform that names its unit
 id<MTLDevice> dev; id<MTLLibrary> lib; id<MTLCommandQueue> queue; id<MTLCommandBuffer> cb, last; id<MTLRenderCommandEncoder> enc; dispatch_semaphore_t slots; MTLPixelFormat screenFmt;
 id<MTLTexture> (^nextScreen)(void); id<MTLTexture> screenTex; std::atomic<int> errors{0};
 std::vector<Buf> bufs(1); std::vector<Tex> texs(1); std::vector<Sampling> samps(1); std::vector<Vao> vaos(1); std::vector<Fbo> fbos(1); std::vector<Prog> progs(1);
@@ -95,11 +95,11 @@ bool ready() { // everything that must be in place before a draw
     Prog& p = progs[prog]; const Fbo& f = fbos[cur]; const Layout l = layout(vaos[vao]); id<MTLRenderPipelineState> r = pipeline(l); if (!r) return false;
     if (has.pipe != r) { [enc setRenderPipelineState:r]; has.pipe = r; }
     id<MTLDepthStencilState> z = depthState(f.depth != 0); if (has.depth != z) { [enc setDepthStencilState:z]; has.depth = z; }
-    const float y = f.screen ? 1 : -1; const GLuint keep = prog; (void)keep; put(p.flip, &y, 1, 4);
+    const float y = f.screen ? 1 : -1; put(p.flip, &y, 1, 4);
     if (p.v->size && (p.vd || has.prog != prog)) { Buf b = take(size_t(p.v->size)); memcpy((uint8_t*)b.b.contents + b.off, p.vb.data(), size_t(p.v->size)); [enc setVertexBuffer:b.b offset:b.off atIndex:0]; p.vd = false; }
     if (p.f->size && (p.fd || has.prog != prog)) { Buf b = take(size_t(p.f->size)); memcpy((uint8_t*)b.b.contents + b.off, p.fb.data(), size_t(p.f->size)); [enc setFragmentBuffer:b.b offset:b.off atIndex:0]; p.fd = false; }
     has.prog = prog;
-    if (f.color || f.screen) for (auto& t : p.tex) { const int u = p.loc[size_t(t.second)].unit; const Tex& x = texs[units[u]]; if (has.tex[t.first] != x.t) { [enc setFragmentTexture:x.t atIndex:NSUInteger(t.first)]; has.tex[t.first] = x.t; } id<MTLSamplerState> s = sampler(unitSamp[u] ? samps[unitSamp[u]] : x.s); if (has.samp[t.first] != s) { [enc setFragmentSamplerState:s atIndex:NSUInteger(t.first)]; has.samp[t.first] = s; } }
+    if (f.color || f.screen) for (auto& t : p.tex) { const int u = p.loc[size_t(t.loc)].unit; const Tex& x = texs[units[u]]; if (has.tex[t.at] != x.t) { [enc setFragmentTexture:x.t atIndex:NSUInteger(t.at)]; has.tex[t.at] = x.t; } if (!t.sampler) continue; id<MTLSamplerState> s = sampler(unitSamp[u] ? samps[unitSamp[u]] : x.s); if (has.samp[t.at] != s) { [enc setFragmentSamplerState:s atIndex:NSUInteger(t.at)]; has.samp[t.at] = s; } }
     for (int k = 0; k < l.n; k++) { const Buf& b = bufs[l.buf[k]]; if (!b.b) return false; const size_t off = b.off + l.base[k]; if (has.vb[k] != b.b) [enc setVertexBuffer:b.b offset:off atIndex:NSUInteger(SLOTS + k)]; else if (has.vo[k] != off) [enc setVertexBufferOffset:off atIndex:NSUInteger(SLOTS + k)]; has.vb[k] = b.b; has.vo[k] = off; }
     const int front = (st.front == GL_CCW) == f.screen, cull = st.cull, offset = st.offset; // drawn upside down, front and back change places
     if (has.front != front) { [enc setFrontFacingWinding:front ? MTLWindingCounterClockwise : MTLWindingClockwise]; has.front = front; } if (has.cull != cull) { [enc setCullMode:cull ? MTLCullModeBack : MTLCullModeNone]; has.cull = cull; }
@@ -115,11 +115,11 @@ template <class T> void gen(std::vector<T>& v, GLsizei n, GLuint* out) { for (in
 Tex& bound() { return texs[units[unit]]; }
 void parameter(Sampling& s, GLenum k, GLint v) { if (k == GL_TEXTURE_MIN_FILTER) s.min = GLenum(v); else if (k == GL_TEXTURE_MAG_FILTER) s.mag = GLenum(v); else if (k == GL_TEXTURE_WRAP_S) s.wrap = GLenum(v); else if (k == 0x84FE) s.aniso = v; }
 void image(MTLTextureType type, GLint fmt, int w, int h, int d, const void* px) {
-    MTLTextureDescriptor* t = [MTLTextureDescriptor new]; t.textureType = type; const bool deep = fmt == GL_DEPTH_COMPONENT24 || fmt == GL_DEPTH_COMPONENT16; const int bytes = fmt == GL_R8 ? 1 : fmt == GL_RG8 ? 2 : 4;
+    MTLTextureDescriptor* t = [MTLTextureDescriptor new]; t.textureType = type; const int bytes = fmt == GL_R8 ? 1 : fmt == GL_RG8 ? 2 : 4;
     t.pixelFormat = fmt == GL_DEPTH_COMPONENT24 ? MTLPixelFormatDepth32Float : fmt == GL_DEPTH_COMPONENT16 ? MTLPixelFormatDepth16Unorm : fmt == GL_R8 ? MTLPixelFormatR8Unorm : fmt == GL_RG8 ? MTLPixelFormatRG8Unorm : MTLPixelFormatRGBA8Unorm;
     t.width = NSUInteger(w); t.height = NSUInteger(h); if (type == MTLTextureType3D) t.depth = NSUInteger(d); else if (type == MTLTextureType2DArray) t.arrayLength = NSUInteger(d);
     if (px) { int m = std::max(w, std::max(h, type == MTLTextureType3D ? d : 1)), n = 1; while (m > 1) { m /= 2; n++; } t.mipmapLevelCount = NSUInteger(n); t.storageMode = MTLStorageModeShared; t.usage = MTLTextureUsageShaderRead; }
-    else { t.storageMode = MTLStorageModePrivate; t.usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget; } (void)deep;
+    else { t.storageMode = MTLStorageModePrivate; t.usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget; }
     id<MTLTexture> x = [dev newTextureWithDescriptor:t]; if (!x) { errors++; NSLog(@"Bug-Man: no texture %dx%dx%d", w, h, d); }
     if (px) for (int i = 0; i < d; i++) { const bool vol = type == MTLTextureType3D; [x replaceRegion:MTLRegionMake3D(0, 0, vol ? NSUInteger(i) : 0, NSUInteger(w), NSUInteger(h), 1) mipmapLevel:0 slice:vol ? 0 : NSUInteger(i) withBytes:(const uint8_t*)px + size_t(i) * w * h * bytes bytesPerRow:NSUInteger(w * bytes) bytesPerImage:NSUInteger(w * h * bytes)]; }
     bound().t = x;
@@ -134,7 +134,7 @@ GLuint metalProgram(const std::string& vs, const std::string& fs) {
     p.vf = [lib newFunctionWithName:@(p.v->name)]; p.ff = [lib newFunctionWithName:@(p.f->name)]; if (!p.vf || !p.ff) { errors++; NSLog(@"Bug-Man: %s or %s is not in the library", p.v->name, p.f->name); return 0; }
     p.vb.resize(size_t(p.v->size)); p.fb.resize(size_t(p.f->size)); auto loc = [&](const char* n) -> Loc& { auto i = p.at.find(n); if (i != p.at.end()) return p.loc[size_t(i->second)]; p.at[n] = int(p.loc.size()); p.loc.push_back({}); p.loc.back().name = n; return p.loc.back(); };
     for (int s = 0; s < 2; s++) for (const MUni& u : (s ? p.f : p.v)->uni) { Loc& q = loc(u.name); q.type = u.type; q.count = u.count; (s ? q.f : q.v) = u.off; } p.flip = p.at.count("uMetalY") ? p.at["uMetalY"] : -1;
-    for (const MTex& t : p.f->tex) { loc(t.name).type = 6; p.tex.push_back({t.at, p.at[t.name]}); }
+    for (const MTex& t : p.f->tex) { loc(t.name).type = 6; const std::string n = t.name; p.tex.push_back({t.at, p.at[n], n != "uFarT" && n != "uNearT" && n != "uD"}); }
     progs.push_back(p); return GLuint(progs.size() - 1);
 }
 void glDeleteProgram(GLuint p) { if (p && p < progs.size()) progs[p] = Prog(); }
