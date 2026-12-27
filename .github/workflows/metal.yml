@@ -1,5 +1,5 @@
 name: Metal pictures
-on: { workflow_dispatch: {}, push: { branches: [metal] } }
+on: { workflow_dispatch: {} }
 permissions: { contents: read }
 jobs:
   draw:
