@@ -124,7 +124,15 @@ static const char* picture(int i) { // the same view on both machines
     if (i == 8) for (int k = 0; k < 72 && p.move != Move::Line; k++) { int spot = k / 8; V3 at{PITCH * (spot % 3 - 1) + PITCH * .5f, 0, PITCH * (spot / 3 - 4) + PITCH * .5f}; at.y = city.floorAt(at + V3{0, 400, 0}); if (at.y < 6) continue; quiet(); game.zipLines.clear(); game.reset(at); game.camYaw = p.yaw = k % 8 * PI / 4; game.camPitch = .1f; run(14); Pad q; q.y = true; if (game.lineReady() && len(flat(game.zipSpot - at)) > 30) { run(2, q); run(50); } }
     if (i == 5) { game.enterRoom(PL_RECORDS); run(30); } if (i == 6) { game.enterRoom(PL_LAB); run(30); } game.toastT = 0; return name[i];
 }
-static bool tune(const Say& say, double (*clock)(), int n, int frames = 18) { // what each effect costs on this machine: fixed picture size, the best of two rounds. One line per call; false when there are no more
+static // More views, only for comparing the Pi's pictures with Metal's.
+constexpr int MORE = 4;
+inline std::string more(int i) {
+    static const char* n[] = {"lights", "fires", "pause", "title"}; Pilot pilot;
+    if (i < 2) { jumpTo(i ? ST_RESCUE : ST_HUNT); for (int k = 0; k < 150; k++) game.frame(pilot.step(k), 1 / 60.f); }
+    if (i == 2) { picture(0); game.screen = Screen::Pause; game.menu = 0; } if (i == 3) { picture(0); game.screen = Screen::Title; }
+    return n[i];
+}
+bool tune(const Say& say, double (*clock)(), int n, int frames = 18) { // what each effect costs on this machine: fixed picture size, the best of two rounds. One line per call; false when there are no more
     static const char* what[][2] = {{LEAN, "as shipped"}, {LEAN "a", "no corner shading"}, {LEAN "n", "no near shadows"}, {LEAN "y", "no mirrors"}, {LEAN "d", "no people"}, {LEAN "c", "no city"}, {LEAN "q", "no glow"}, {LEAN "s", "no sky"}, {"x", "without the shortcuts"}, {LEAN, "as shipped, again"}};
     if (n >= int(sizeof what / sizeof *what)) { gfx.setSkip(LEAN); return false; }
     const float res = gfx.res; gfx.res = .70f; gfx.setSkip(what[n][0]); std::string line = fmt("tune %-20s", what[n][1]); for (int spot : {0, 2, 3, 5}) { picture(spot); const char* name = picture(spot); for (int i = 0; i < 4; i++) game.draw(); gfx.flush(); double best = 1e9; for (int round = 0; round < 2; round++) { double a = clock(); for (int i = 0; i < frames; i++) { game.draw(); gfx.kick(); } gfx.flush(); best = std::min(best, (clock() - a) * 1000 / frames); } line += fmt("  %s %5.1f", name, best); } // code and drawing overlap, as in the game

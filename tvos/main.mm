@@ -1,8 +1,8 @@
-// Apple TV shell: a GLES layer, game controllers, sound and saved games. Everything else is in src/.
+// Apple TV shell: a Metal layer, game controllers, sound and saved games. Everything else is in src/.
 #import <UIKit/UIKit.h>
 #import <GameController/GameController.h>
 #import <AVFoundation/AVFoundation.h>
-#import <OpenGLES/ES3/gl.h>
+#import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
 #include <atomic>
 #include <functional>
@@ -26,35 +26,29 @@ static BOOL gMeasure; // started with -measure: plays by itself, shows its speed
 void platformSave(const std::string &d) { if (!gMeasure) [NSUserDefaults.standardUserDefaults setObject:[NSString stringWithUTF8String:d.c_str()] forKey:@"save"]; }
 std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundle.resourcePath.UTF8String) + "/" + n; }
 
-@interface GLView : UIView
+@interface GameView : UIView
 @end
-@implementation GLView
-+ (Class)layerClass { return [CAEAGLLayer class]; }
+@implementation GameView
++ (Class)layerClass { return [CAMetalLayer class]; }
 @end
 
 @interface PlayController : GCEventViewController
 @end
 @implementation PlayController {
-    EAGLContext *_gl; GLuint _fb, _rb; GLint _w, _h; CADisplayLink *_link; AVAudioEngine *_audio; AVAudioSourceNode *_source;
+    id<MTLDevice> _gpu; CAMetalLayer *_layer; id<CAMetalDrawable> _drawable; id<MTLTexture> _still; int _w, _h; CADisplayLink *_link; AVAudioEngine *_audio; AVAudioSourceNode *_source;
     CFTimeInterval _last; double _work, _cpu; int _frames; BOOL _ready, _active, _half; int _good;
 }
-- (void)loadView { self.view = [[GLView alloc] initWithFrame:UIScreen.mainScreen.bounds]; }
+- (void)loadView { self.view = [[GameView alloc] initWithFrame:UIScreen.mainScreen.bounds]; }
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.controllerUserInteractionEnabled = YES;                 // on the title screen Menu leaves the app, as tvOS expects
-    CAEAGLLayer *layer = (CAEAGLLayer *)self.view.layer; layer.opaque = YES;
-    self.view.contentScaleFactor = 1920.0 / UIScreen.mainScreen.bounds.size.width;
-    layer.drawableProperties = @{kEAGLDrawablePropertyRetainedBacking : @NO, kEAGLDrawablePropertyColorFormat : kEAGLColorFormatRGBA8};
-    _gl = [[EAGLContext alloc] initWithAPI:kEAGLRenderingAPIOpenGLES3];
-    if (!_gl || ![EAGLContext setCurrentContext:_gl]) { NSLog(@"Tallwind: no OpenGL ES 3 context"); return; }
-    glGenFramebuffers(1, &_fb); glBindFramebuffer(GL_FRAMEBUFFER, _fb);
-    glGenRenderbuffers(1, &_rb); glBindRenderbuffer(GL_RENDERBUFFER, _rb);
-    [_gl renderbufferStorage:GL_RENDERBUFFER fromDrawable:layer];
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, _rb);
-    glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_WIDTH, &_w); glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_HEIGHT, &_h);
+    _gpu = MTLCreateSystemDefaultDevice(); _layer = (CAMetalLayer *)self.view.layer; _w = 1920; _h = 1080;
+    self.view.contentScaleFactor = _w / UIScreen.mainScreen.bounds.size.width; _layer.device = _gpu; _layer.pixelFormat = MTLPixelFormatBGRA8Unorm; _layer.opaque = YES; _layer.drawableSize = CGSizeMake(_w, _h);
+    if (!_gpu || !metalInit(_gpu, [_gpu newDefaultLibrary], _layer.pixelFormat)) { NSLog(@"Tallwind: no Metal"); return; }
+    __weak PlayController *me = self; GLuint screen = metalScreen(^id<MTLTexture> { PlayController *c = me; if (!c) return nil; if (c->_still) return c->_still; c->_drawable = [c->_layer nextDrawable]; return c->_drawable.texture; });
     buildWorld();
     if (!gfx.init(_w, _h, 1280.f / _w)) NSLog(@"Tallwind: framebuffer incomplete");
-    gfx.target = _fb; gfx.res = .57f; game.init(); _ready = _active = YES;
+    gfx.target = screen; gfx.res = .57f; game.init(); _ready = _active = YES;
     NSLog(@"Tallwind: %dx%d, %s", _w, _h, glGetString(GL_RENDERER));
     if (gTest) { if (gAway) [self watchForPeople]; [self selfTest]; } else { leaveNote(NO); [self startAudio]; }
     _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick:)]; _link.preferredFramesPerSecond = 60;
@@ -79,15 +73,16 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:nil usingBlock:^(NSNotification *) { if (listening) { testSay("handed back: somebody left the game"); _exit(0); } }];
 }
 - (void)tuneFrom:(int)n {
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 4), dispatch_get_main_queue(), ^{ [EAGLContext setCurrentContext:self->_gl]; if (playtest::tune(testSay, [] { return CACurrentMediaTime(); }, n)) [self tuneFrom:n + 1]; else { testSay("finished"); _exit(0); } });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 4), dispatch_get_main_queue(), ^{ if (playtest::tune(testSay, [] { return CACurrentMediaTime(); }, n)) [self tuneFrom:n + 1]; else { testSay("finished"); _exit(0); } });
 }
 - (void)selfTest {
     float voice = gVoiceVol, sfxs = gSfxVol, tune = gMusicVol; gVoiceVol = gSfxVol = gMusicVol = 0; remove([testDir() stringByAppendingPathComponent:@"report.txt"].UTF8String); testSay(playtest::fmt("start %dx%d %s", _w, _h, (const char *)glGetString(GL_RENDERER)));
     if ([NSProcessInfo.processInfo.arguments containsObject:@"-tune"]) { gBusy = true; [self tuneFrom:0]; return; } // in steps: the system closes an app that blocks its start
 
+    { MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:_layer.pixelFormat width:_w height:_h mipmapped:NO]; d.usage = MTLTextureUsageRenderTarget; d.storageMode = MTLStorageModePrivate; _still = [_gpu newTextureWithDescriptor:d]; } // the photographs need no screen
     float res = gfx.res; gfx.res = 1; std::vector<uint8_t> px(size_t(_w) * _h * 4);
-    for (int i = 0; i < playtest::PICS; i++) { std::string n = playtest::picture(i); game.draw(); glBindFramebuffer(GL_FRAMEBUFFER, _fb); glReadPixels(0, 0, _w, _h, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); GLenum e = glGetError(); if (FILE *f = fopen([testDir() stringByAppendingPathComponent:[NSString stringWithFormat:@"%s.ppm", n.c_str()]].UTF8String, "wb")) { fprintf(f, "P6\n%d %d\n255\n", _w, _h); std::vector<uint8_t> row(size_t(_w) * 3); for (int y = _h - 1; y >= 0; y--) { for (int x = 0; x < _w; x++) memcpy(&row[x * 3], &px[(size_t(y) * _w + x) * 4], 3); fwrite(row.data(), 1, row.size(), f); } fclose(f); } testSay(playtest::fmt("picture %s, GL error %x", n.c_str(), e)); }
-    gfx.res = res; gBusy = true; NSTimeInterval began = NSDate.timeIntervalSinceReferenceDate;
+    for (int i = 0; i < playtest::PICS; i++) { std::string n = playtest::picture(i); game.draw(); glReadPixels(0, 0, _w, _h, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); GLenum e = glGetError(); if (FILE *f = fopen([testDir() stringByAppendingPathComponent:[NSString stringWithFormat:@"%s.ppm", n.c_str()]].UTF8String, "wb")) { fprintf(f, "P6\n%d %d\n255\n", _w, _h); std::vector<uint8_t> row(size_t(_w) * 3); for (int y = _h - 1; y >= 0; y--) { for (int x = 0; x < _w; x++) memcpy(&row[x * 3], &px[(size_t(y) * _w + x) * 4], 3); fwrite(row.data(), 1, row.size(), f); } fclose(f); } testSay(playtest::fmt("picture %s, Metal errors %x", n.c_str(), e)); }
+    _still = nil; gfx.res = res; gBusy = true; NSTimeInterval began = NSDate.timeIntervalSinceReferenceDate;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ // the rules of the game, as fast as they will go, with nothing drawn
         roomCheck(testSay); playtest::feel(testSay); playtest::turns(testSay); playtest::scenery(testSay); playtest::lines(testSay); playtest::sets(testSay); int done = playtest::story(testSay, 0, int(CHAPTERS.size())); testSay(playtest::fmt("story %d of %d chapters", done, int(CHAPTERS.size()))); testSay(playtest::fmt("time logic took %.0f s", NSDate.timeIntervalSinceReferenceDate - began));
         dispatch_async(dispatch_get_main_queue(), ^{ gVoiceVol = voice; gSfxVol = sfxs; gMusicVol = tune; gBusy = false; self->_last = 0; if (gAway && !self->_active) { testSay("finished behind the screensaver, speed and sound not measured"); _exit(0); } [self startAudio]; testSay(playtest::fmt("sound engine %s", self->_audio.isRunning ? "running" : "NOT RUNNING")); }); });
@@ -121,13 +116,12 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
 - (void)tick:(CADisplayLink *)link {
     if (!_active || gBusy) return;
     CFTimeInterval now = link.timestamp; float dt = _last > 0 ? (float)(now - _last) : 1 / 60.f; _last = now; dt = clampf(dt, 1 / 120.f, 1 / 15.f);
-    [EAGLContext setCurrentContext:_gl];
     static const int spots[] = {0, 2, 3, 5, 6}; static double shown = 0; static int spot = -1; if (gTest) { shown += dt; int at = MIN(int(shown / 12), 7); if (at != spot) { spot = at; if (at == 5 || at == 6) { playtest::jumpTo(at == 5 ? ST_HUNT : ST_RESCUE); game.hurry = false; } else if (at < 5) { playtest::picture(spots[at]); game.screen = Screen::Play; } else { testSay("finished"); gTest = NO; if (gAway) _exit(0); } } }
     static playtest::Pilot pilot; static int steps = 0; Pad pad = gTest && spot >= 5 ? pilot.step(steps++) : gMeasure ? Pad() : [self readPad]; CFTimeInterval began = CACurrentMediaTime();
     if (gMeasure) { static double t = 0; t += dt; bool tap = fmod(t, .8) < .15; if (game.screen != Screen::Play) pad.a = tap; else { game.tut = 99; pad.ly = 1; pad.r2 = t > 6 && !(game.p.move != Move::Swing && !game.p.released); pad.a = game.p.move == Move::Ground && tap; } }
     game.frame(pad, dt); BOOL title = game.screen == Screen::Title; if (self.controllerUserInteractionEnabled != title) self.controllerUserInteractionEnabled = title;
     game.draw();
-    GLenum gone = GL_COLOR_ATTACHMENT0; (void)gone; glBindRenderbuffer(GL_RENDERBUFFER, _rb); [_gl presentRenderbuffer:GL_RENDERBUFFER];
+    metalPresent(_drawable); _drawable = nil;
     // Hold the frame rate by changing the internal resolution. If even the smallest size misses 60, run at a steady 30 with a sharper picture.
     _cpu += CACurrentMediaTime() - began; _work += dt; if (++_frames < (_half ? 30 : 45)) return;
     double avg = _work / _frames, want = _half ? 1 / 30.0 : 1 / 60.0, cpu = _cpu / _frames * 1000; _work = _cpu = 0; _frames = 0;

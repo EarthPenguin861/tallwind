@@ -1,0 +1,37 @@
+// Made by tools/metal.py. Do not edit.
+#pragma once
+struct MUni { const char* name; int type, count, off; }; struct MTex { const char* name; int at; };
+struct MFunc { unsigned long long hash; const char* name; int size; bool empty; std::vector<MUni> uni; std::vector<MTex> tex; };
+static const std::vector<MFunc> MFUNCS = {
+    {0x6bdba970a0f35f1cull, "v_6bdba970a0f35f1c", 80, false, {{"uVp", 16, 0, 0}, {"uMetalY", 1, 0, 64}}, {}},
+    {0xb8f75adbab8ff96full, "f_b8f75adbab8ff96f", 256, false, {{"uEye", 3, 0, 0}, {"uSun", 3, 0, 16}, {"uSunCol", 3, 0, 32}, {"uZen", 3, 0, 48}, {"uHor", 3, 0, 64}, {"uAmb", 3, 0, 80}, {"uFog", 1, 0, 92}, {"uLights", 1, 0, 96}, {"uExp", 1, 0, 100}, {"uClock", 1, 0, 104}, {"uFar", 16, 0, 112}, {"uNear", 16, 0, 176}, {"uPen", 2, 0, 240}}, {{"uFarT", 0}, {"uNearT", 1}, {"uNoise", 3}, {"uSurf", 4}, {"uNrm", 5}}},
+    {0x137c52ccc5a5d779ull, "f_137c52ccc5a5d779", 256, false, {{"uEye", 3, 0, 0}, {"uSun", 3, 0, 16}, {"uSunCol", 3, 0, 32}, {"uZen", 3, 0, 48}, {"uHor", 3, 0, 64}, {"uAmb", 3, 0, 80}, {"uFog", 1, 0, 92}, {"uLights", 1, 0, 96}, {"uExp", 1, 0, 100}, {"uClock", 1, 0, 104}, {"uFar", 16, 0, 112}, {"uNear", 16, 0, 176}, {"uPen", 2, 0, 240}}, {{"uFarT", 0}, {"uNearT", 1}, {"uNearD", 2}, {"uNoise", 3}, {"uSurf", 4}, {"uNrm", 5}, {"uGrain", 6}}},
+    {0xf7ecd4ea0653c570ull, "f_f7ecd4ea0653c570", 256, false, {{"uEye", 3, 0, 0}, {"uSun", 3, 0, 16}, {"uSunCol", 3, 0, 32}, {"uZen", 3, 0, 48}, {"uHor", 3, 0, 64}, {"uAmb", 3, 0, 80}, {"uFog", 1, 0, 92}, {"uLights", 1, 0, 96}, {"uExp", 1, 0, 100}, {"uClock", 1, 0, 104}, {"uFar", 16, 0, 112}, {"uNear", 16, 0, 176}, {"uPen", 2, 0, 240}}, {{"uFarT", 0}, {"uNoise", 3}, {"uSurf", 4}}},
+    {0xfe992bffdb017daaull, "f_fe992bffdb017daa", 256, false, {{"uEye", 3, 0, 0}, {"uSun", 3, 0, 16}, {"uSunCol", 3, 0, 32}, {"uZen", 3, 0, 48}, {"uHor", 3, 0, 64}, {"uAmb", 3, 0, 80}, {"uFog", 1, 0, 92}, {"uLights", 1, 0, 96}, {"uExp", 1, 0, 100}, {"uClock", 1, 0, 104}, {"uFar", 16, 0, 112}, {"uNear", 16, 0, 176}, {"uPen", 2, 0, 240}}, {{"uFarT", 0}, {"uNoise", 3}, {"uSurf", 4}, {"uGrain", 6}}},
+    {0xfc43b3aa8f43d90aull, "v_fc43b3aa8f43d90a", 1264, false, {{"uVp", 16, 0, 0}, {"uB", 16, 16, 64}, {"uSway", 3, 0, 1088}, {"uHead", 4, 0, 1104}, {"uPal", 3, 8, 1120}, {"uGlow", 1, 0, 1248}, {"uMetalY", 1, 0, 1252}}, {}},
+    {0xd28db584d8d4d9d6ull, "f_d28db584d8d4d9d6", 304, false, {{"uEye", 3, 0, 0}, {"uSun", 3, 0, 16}, {"uSunCol", 3, 0, 32}, {"uZen", 3, 0, 48}, {"uHor", 3, 0, 64}, {"uAmb", 3, 0, 80}, {"uFog", 1, 0, 92}, {"uLights", 1, 0, 96}, {"uExp", 1, 0, 100}, {"uClock", 1, 0, 104}, {"uFar", 16, 0, 112}, {"uNear", 16, 0, 176}, {"uPen", 2, 0, 240}, {"uFill", 3, 0, 256}, {"uKey", 3, 0, 272}, {"uKeyC", 3, 0, 288}}, {{"uFarT", 0}, {"uNearT", 1}, {"uNearD", 2}, {"uGrain", 6}}},
+    {0xee33ef52f8b3d839ull, "v_ee33ef52f8b3d839", 80, false, {{"uVp", 16, 0, 0}, {"uLights", 1, 0, 64}, {"uMetalY", 1, 0, 68}}, {}},
+    {0x7020c78c0c42f790ull, "v_7020c78c0c42f790", 1344, false, {{"uVp", 16, 0, 0}, {"uB", 16, 16, 64}, {"uSway", 3, 0, 1088}, {"uHead", 4, 0, 1104}, {"uPal", 3, 8, 1120}, {"uGlow", 1, 0, 1248}, {"uFlip", 16, 0, 1264}, {"uMetalY", 1, 0, 1328}}, {}},
+    {0x2b2628144afc164cull, "f_2b2628144afc164c", 304, false, {{"uEye", 3, 0, 0}, {"uSun", 3, 0, 16}, {"uSunCol", 3, 0, 32}, {"uZen", 3, 0, 48}, {"uHor", 3, 0, 64}, {"uAmb", 3, 0, 80}, {"uFog", 1, 0, 92}, {"uLights", 1, 0, 96}, {"uExp", 1, 0, 100}, {"uClock", 1, 0, 104}, {"uFar", 16, 0, 112}, {"uNear", 16, 0, 176}, {"uPen", 2, 0, 240}, {"uFill", 3, 0, 256}, {"uKey", 3, 0, 272}, {"uKeyC", 3, 0, 288}}, {{"uFarT", 0}, {"uNearT", 1}}},
+    {0xe60ce9d4a7952191ull, "v_e60ce9d4a7952191", 80, false, {{"uVp", 16, 0, 0}, {"uEye", 3, 0, 64}, {"uMetalY", 1, 0, 76}}, {}},
+    {0x9876dbeba52e1622ull, "f_9876dbeba52e1622", 256, false, {{"uEye", 3, 0, 0}, {"uSun", 3, 0, 16}, {"uSunCol", 3, 0, 32}, {"uZen", 3, 0, 48}, {"uHor", 3, 0, 64}, {"uAmb", 3, 0, 80}, {"uFog", 1, 0, 92}, {"uLights", 1, 0, 96}, {"uExp", 1, 0, 100}, {"uClock", 1, 0, 104}, {"uFar", 16, 0, 112}, {"uNear", 16, 0, 176}, {"uPen", 2, 0, 240}}, {{"uNoise", 3}}},
+    {0xe50832e96df27bd0ull, "v_e50832e96df27bd0", 16, false, {{"uMetalY", 1, 0, 0}}, {}},
+    {0x0a9f71b3695e0dbdull, "f_0a9f71b3695e0dbd", 320, false, {{"uEye", 3, 0, 0}, {"uSun", 3, 0, 16}, {"uSunCol", 3, 0, 32}, {"uZen", 3, 0, 48}, {"uHor", 3, 0, 64}, {"uAmb", 3, 0, 80}, {"uFog", 1, 0, 92}, {"uLights", 1, 0, 96}, {"uExp", 1, 0, 100}, {"uClock", 1, 0, 104}, {"uFar", 16, 0, 112}, {"uNear", 16, 0, 176}, {"uPen", 2, 0, 240}, {"uF", 3, 0, 256}, {"uR", 3, 0, 272}, {"uU", 3, 0, 288}, {"uTan", 2, 0, 304}}, {{"uNoise", 3}}},
+    {0xbf3663fe4402c934ull, "v_bf3663fe4402c934", 160, false, {{"uVp", 16, 0, 0}, {"uM", 16, 0, 64}, {"uSelf", 4, 0, 128}, {"uO", 3, 0, 144}, {"uMetalY", 1, 0, 156}}, {}},
+    {0xed93b2dd9df20915ull, "f_ed93b2dd9df20915", 448, false, {{"uEye", 3, 0, 0}, {"uSun", 3, 0, 16}, {"uSunCol", 3, 0, 32}, {"uZen", 3, 0, 48}, {"uHor", 3, 0, 64}, {"uAmb", 3, 0, 80}, {"uFog", 1, 0, 92}, {"uLights", 1, 0, 96}, {"uExp", 1, 0, 100}, {"uClock", 1, 0, 104}, {"uFar", 16, 0, 112}, {"uNear", 16, 0, 176}, {"uPen", 2, 0, 240}, {"uLamp", 3, 3, 256}, {"uLampC", 3, 3, 304}, {"uTint", 3, 0, 352}, {"uFeet", 4, 4, 368}, {"uSunny", 1, 0, 432}, {"uGlow", 1, 0, 436}}, {{"uFarT", 0}, {"uNearT", 1}, {"uNearD", 2}, {"uNoise", 3}, {"uSurf", 4}, {"uGrain", 6}}},
+    {0x2a26c0c2b7225941ull, "v_2a26c0c2b7225941", 80, false, {{"uVp", 16, 0, 0}, {"uMetalY", 1, 0, 64}}, {}},
+    {0x94c38c3ba1f9e547ull, "f_94c38c3ba1f9e547", 0, true, {}, {}},
+    {0x6bcfbf0e50bc7850ull, "v_6bcfbf0e50bc7850", 1136, false, {{"uVp", 16, 0, 0}, {"uB", 16, 16, 64}, {"uSway", 3, 0, 1088}, {"uHead", 4, 0, 1104}, {"uMetalY", 1, 0, 1120}}, {}},
+    {0x5f5030d3eef70e03ull, "v_5f5030d3eef70e03", 80, false, {{"uVp", 16, 0, 0}, {"uMetalY", 1, 0, 64}}, {}},
+    {0x9ca27b1fade7a44eull, "v_9ca27b1fade7a44e", 80, false, {{"uVp", 16, 0, 0}, {"uMetalY", 1, 0, 64}}, {}},
+    {0x5e89c8ccc50f5ec3ull, "f_5e89c8ccc50f5ec3", 0, false, {}, {}},
+    {0xbc537dcd1f020cd4ull, "v_bc537dcd1f020cd4", 16, false, {{"uMetalY", 1, 0, 0}}, {}},
+    {0x3484fde0ddb21a89ull, "f_3484fde0ddb21a89", 0, false, {}, {{"uT", 0}}},
+    {0xb348087fe8884c55ull, "f_b348087fe8884c55", 48, false, {{"uAo", 1, 0, 0}, {"uBlur", 1, 0, 4}, {"uDim", 1, 0, 8}, {"uSat", 1, 0, 12}, {"uS", 2, 0, 16}, {"uFx", 2, 0, 24}, {"uFlash", 4, 0, 32}}, {{"uT", 0}, {"uB", 1}, {"uA", 2}}},
+    {0x16c127957ce50160ull, "v_16c127957ce50160", 144, false, {{"uVp", 16, 0, 0}, {"uM", 16, 0, 64}, {"uMetalY", 1, 0, 128}}, {}},
+    {0x2305319966d24a08ull, "f_2305319966d24a08", 16, false, {{"uPx", 2, 0, 0}, {"uS", 2, 0, 8}}, {{"uT", 0}}},
+    {0x928b61bce149c372ull, "f_928b61bce149c372", 16, false, {{"uPx", 2, 0, 0}, {"uS", 2, 0, 8}}, {{"uT", 0}}},
+    {0xf41d5c2963a595d1ull, "f_f41d5c2963a595d1", 16, false, {{"uS", 2, 0, 0}}, {{"uT", 0}}},
+    {0x4d4515c02ca1ffffull, "f_4d4515c02ca1ffff", 32, false, {{"uS", 2, 0, 0}, {"uTan", 2, 0, 8}, {"uN", 5, 0, 16}}, {{"uD", 0}}},
+    {0x7b233a125937c35bull, "f_7b233a125937c35b", 16, false, {{"uPx", 2, 0, 0}, {"uS", 2, 0, 8}}, {{"uT", 0}}},
+};

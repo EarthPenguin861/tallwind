@@ -1,8 +1,10 @@
 #pragma once
 #ifdef __APPLE__
-#include <OpenGLES/ES3/gl.h>
+#include "../metal/gl.h" // the same calls, carried out by Metal
+constexpr bool METAL = true;
 #else
 #include <GLES3/gl3.h>
+constexpr bool METAL = false;
 #endif
 #include "city.h"
 #include "actor.h"

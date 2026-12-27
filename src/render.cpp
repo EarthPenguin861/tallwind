@@ -15,6 +15,12 @@ static bool skip(char c) {
     return gSkip.find(c) != std::string::npos; // benchmark switches
 }
 static GLuint compile(const std::string& vs, const std::string& fs) {
+    if (const char* dir = getenv("TW_DUMP")) { // the shaders as they are built, for tools/metal.py to translate
+        static int n = 0; for (int i = 0; i < 2; i++) if (FILE* f = fopen((std::string(dir) + "/" + std::to_string(n / 2) + (i ? ".frag" : ".vert")).c_str(), "w")) { fputs((GL_HEAD + (i ? fs : vs)).c_str(), f); fclose(f); n++; }
+    }
+#ifdef __APPLE__
+    return metalProgram(GL_HEAD + vs, GL_HEAD + fs);
+#else
     GLuint p = glCreateProgram();
     for (int i = 0; i < 2; i++) {
         GLuint s = glCreateShader(i ? GL_FRAGMENT_SHADER : GL_VERTEX_SHADER); std::string src = GL_HEAD + (i ? fs : vs); const char* c = src.c_str();
@@ -25,6 +31,7 @@ static GLuint compile(const std::string& vs, const std::string& fs) {
     glLinkProgram(p); GLint ok; glGetProgramiv(p, GL_LINK_STATUS, &ok);
     if (!ok) { char log[2048]; glGetProgramInfoLog(p, 2048, nullptr, log); fprintf(stderr, "link error: %s\n", log); }
     return p;
+#endif
 }
 static GLint loc(GLuint p, const char* n) { return glGetUniformLocation(p, n); }
 static void u3(GLuint p, const char* n, V3 v) { glUniform3f(loc(p, n), v.x, v.y, v.z); }
@@ -37,7 +44,7 @@ static GLuint texture(int w, int h, GLint ifmt, GLenum fmt, GLenum type, const v
 }
 constexpr int FAR_RES = 4096, NEAR_RES = 1024; // the far map covers the whole city and is drawn once per time of day
 static void shadowTarget(int res, GLuint& fbo, GLuint& tex) {
-    tex = texture(res, res, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr, GL_LINEAR, GL_CLAMP_TO_EDGE);
+    tex = texture(res, res, METAL ? GL_DEPTH_COMPONENT16 : GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr, GL_LINEAR, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
     glGenFramebuffers(1, &fbo); glBindFramebuffer(GL_FRAMEBUFFER, fbo); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, tex, 0);
     GLenum none = GL_NONE; glDrawBuffers(1, &none); glReadBuffer(GL_NONE);
@@ -197,7 +204,7 @@ void Renderer::end() {
     }
     glDisable(GL_POLYGON_OFFSET_FILL);
     V3 key{0,1,0}, keyC{}, at[3], col[3]; if (room >= 0) { const Room& k = rooms.r[room]; std::vector<std::pair<float, int>> o; for (size_t i = 0; i < k.lamps.size(); i++) { V3 d = k.lamps[i].p + k.o - focus; o.push_back({-(k.lamps[i].col.x + k.lamps[i].col.y + k.lamps[i].col.z) / (dot(d, d) + 1.f), int(i)}); } std::sort(o.begin(), o.end()); for (int i = 0; i < 3 && i < int(o.size()); i++) { const Lamp& l = k.lamps[o[i].second]; at[i] = l.p + k.o; col[i] = l.col; } if (!o.empty()) { V3 d = at[0] - focus - V3{0,1.2f,0}; key = norm(d); keyC = col[0] / (dot(d, d) + .8f) * .75f; } }
-    const bool one = oneFbo && skip('x'); glBindFramebuffer(GL_FRAMEBUFFER, one ? oneFbo : msFbo); glViewport(0, 0, w, h); { float k = skip('g') ? .5f : 0; glClearColor(k, k, k, 0); } glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    const bool one = oneFbo && (METAL || skip('x')); glBindFramebuffer(GL_FRAMEBUFFER, one ? oneFbo : msFbo); glViewport(0, 0, w, h); { float k = skip('g') ? .5f : 0; glClearColor(k, k, k, 0); } glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     GLuint texs[] = {farTex, nearTex, noise}; for (int i = 0; i < 3; i++) { glActiveTexture(GL_TEXTURE0 + i); glBindTexture(GL_TEXTURE_2D, texs[i]); } glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, nearTex); glBindSampler(6, rawDepth); glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D_ARRAY, nrm); glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, surf); glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_3D, grain); glActiveTexture(GL_TEXTURE0);
     common(pBody); { const TimeOfDay& t = TIMES[timeIndex]; u3(pBody, "uFill", (t.ambient * 1.15f + t.horizon * .30f) * fill); if (room >= 0) u3(pBody, "uFill", roomLight * (.22f + .45f * fill)); u3(pBody, "uKey", key); u3(pBody, "uKeyC", keyC); } drawBodies(pBody, false); common(pCar); if (room < 0) drawCars(pCar, false);
     if (room >= 0) { common(pRoom); glUniform1f(loc(pRoom, "uSunny"), rooms.r[room].sky); glUniform3fv(loc(pRoom, "uLamp"), 3, &at[0].x); glUniform3fv(loc(pRoom, "uLampC"), 3, &col[0].x); u3(pRoom, "uTint", {.55f,.85f,.90f}); float ft[16] = {}; int n = 0; for (const BodyDraw& b : bodies) if (n < 4 && b.kind < BODY_HAIR) { ft[n * 4] = b.pos.x; ft[n * 4 + 1] = b.pos.y; ft[n * 4 + 2] = b.pos.z; ft[n++ * 4 + 3] = 1; } glUniform4fv(loc(pRoom, "uFeet"), 4, ft); drawRoom(false); }

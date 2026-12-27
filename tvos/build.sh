@@ -3,10 +3,11 @@
 # The result is ad-hoc signed; atvloadly signs it again with your own Apple ID when it installs it.
 set -euo pipefail; cd "$(dirname "$0")/.."; N=${1:-1}; OUT=build/tvos; APP=$OUT/Payload/Tallwind.app
 rm -rf "$OUT"; mkdir -p "$APP" "$OUT/obj"; SDK=$(xcrun --sdk appletvos --show-sdk-path); CXX=$(xcrun --sdk appletvos -f clang++)
-FLAGS=(-target arm64-apple-tvos14.0 -isysroot "$SDK" -std=c++17 -O2 -ffast-math -fno-finite-math-only -DGLES_SILENCE_DEPRECATION -Wall -Wno-misleading-indentation); pids=()
-for f in src/*.cpp tvos/main.mm; do "$CXX" "${FLAGS[@]}" $([[ $f == *.mm ]] && echo -fobjc-arc) -c "$f" -o "$OUT/obj/$(basename "$f").o" & pids+=($!); done
+FLAGS=(-target arm64-apple-tvos14.0 -isysroot "$SDK" -std=c++17 -O2 -ffast-math -fno-finite-math-only -Wall -Wno-misleading-indentation); pids=()
+for f in src/*.cpp metal/gl.mm tvos/main.mm; do "$CXX" "${FLAGS[@]}" $([[ $f == *.mm ]] && echo -fobjc-arc) -c "$f" -o "$OUT/obj/$(basename "$f").o" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p"; done
-"$CXX" -target arm64-apple-tvos14.0 -isysroot "$SDK" "$OUT"/obj/*.o -o "$APP/Tallwind" -framework UIKit -framework Foundation -framework OpenGLES -framework QuartzCore -framework GameController -framework AVFoundation -framework CoreGraphics
+"$CXX" -target arm64-apple-tvos14.0 -isysroot "$SDK" "$OUT"/obj/*.o -o "$APP/Tallwind" -framework UIKit -framework Foundation -framework Metal -framework QuartzCore -framework GameController -framework AVFoundation -framework CoreGraphics
+bash metal/library.sh appletvos air64-apple-tvos14.0 "$OUT/air" "$APP/default.metallib"
 # Sculpt the figures and paint the textures on this Mac; the app only carries the result.
 HOST=(xcrun --sdk macosx clang++ -std=c++17 -O2 -Wall -Wno-misleading-indentation); mkdir -p "$OUT/bake"; pids=()
 for f in models/*.cpp src/assets.cpp src/actor.cpp; do "${HOST[@]}" -c "$f" -o "$OUT/bake/$(basename "$f").o" & pids+=($!); done
