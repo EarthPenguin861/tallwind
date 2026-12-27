@@ -97,7 +97,7 @@ bool Renderer::init(int ow, int oh, float scale) {
         glGenTextures(1, &nrm); glBindTexture(GL_TEXTURE_2D_ARRAY, nrm); if (!as.nrm.empty()) { glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, NRM, NRM, NRM_N, 0, GL_RGBA, GL_UNSIGNED_BYTE, as.nrm.data()); glGenerateMipmap(GL_TEXTURE_2D_ARRAY); } wrap(GL_TEXTURE_2D_ARRAY); if (aniso) glTexParameterf(GL_TEXTURE_2D_ARRAY, 0x84FE, 4);
     }
     { // the car, close up and far away, one after the other in one buffer
-        std::vector<CarVtx> v; for (int l = 0; l < 2; l++) { CarShape c; c.fine = l == 0; c.build(); carAt[l] = int(v.size()); carCount[l] = int(c.v.size()); v.insert(v.end(), c.v.begin(), c.v.end()); }
+        std::vector<CarVtx> v; for (int l = 0; l < 4; l++) { CarShape c; c.fine = (l & 1) == 0; if (l < 2) c.build(); else c.buildTruck(); carAt[l] = int(v.size()); carCount[l] = int(c.v.size()); v.insert(v.end(), c.v.begin(), c.v.end()); }
         instVao = vao(); buf(GL_ARRAY_BUFFER, v.data(), v.size() * sizeof(CarVtx)); attr(0, 3, GL_FLOAT, false, 20, 0); attr(1, 4, GL_BYTE, true, 20, 12); attr(2, 4, GL_UNSIGNED_BYTE, true, 20, 16);
         glGenBuffers(1, &instVbo); glBindBuffer(GL_ARRAY_BUFFER, instVbo); attr(5, 4, GL_FLOAT, false, sizeof(Inst), 0); attr(6, 4, GL_FLOAT, false, sizeof(Inst), 16); glVertexAttribDivisor(5, 1); glVertexAttribDivisor(6, 1);
     }
@@ -159,8 +159,9 @@ void Renderer::drawBodies(GLuint p, bool depth, bool main) {
     }
 }
 void Renderer::drawCars(GLuint, bool depth) { // the nearest ones come first in the list and get the full model
-    if (insts.empty()) return; glBindVertexArray(instVao); glBindBuffer(GL_ARRAY_BUFFER, instVbo); const int n = int(insts.size());
+    if (insts.empty()) return; glBindVertexArray(instVao); glBindBuffer(GL_ARRAY_BUFFER, instVbo); const int all = int(insts.size()), n = all - trucks;
     for (int l = 0; l < 2; l++) { int first = l ? carNear : 0, count = l ? n - carNear : carNear; if (!count) continue; attr(5, 4, GL_FLOAT, false, sizeof(Inst), first * int(sizeof(Inst))); attr(6, 4, GL_FLOAT, false, sizeof(Inst), first * int(sizeof(Inst)) + 16); int m = depth ? 1 : l; glDrawArraysInstanced(GL_TRIANGLES, carAt[m], carCount[m], count); drawCalls++; }
+    if (trucks) { attr(5, 4, GL_FLOAT, false, sizeof(Inst), n * int(sizeof(Inst))); attr(6, 4, GL_FLOAT, false, sizeof(Inst), n * int(sizeof(Inst)) + 16); const int m = depth || len(insts[size_t(n)].p - cam.eye) > 60 ? 3 : 2; glDrawArraysInstanced(GL_TRIANGLES, carAt[m], carCount[m], trucks); drawCalls++; }
 }
 void Renderer::drawRoom(bool depth) {
     Room& k = rooms.r[room]; GLuint p = depth ? pRoomD : pRoom; const M4 id; GLint um_ = loc(p, "uM"), us = loc(p, "uSelf"), uo = loc(p, "uO"), ug = loc(p, "uGlow"); auto part = [&](const Range& r) { if (r.count) { glDrawElements(GL_TRIANGLES, r.count, GL_UNSIGNED_INT, (void*)(size_t(r.first) * 4)); drawCalls++; } };
@@ -179,7 +180,7 @@ void Renderer::end() {
     // First of all: the shadow pass below draws the room too, and the Apple TV crashes on a buffer that is still empty.
     if (room >= 0 && roomTime[room] != timeIndex) { Room& k = rooms.r[room]; k.bake(timeIndex); roomTime[room] = timeIndex; glBindBuffer(GL_ARRAY_BUFFER, roomVbo[room]); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(k.v.size() * sizeof(RVtx)), k.v.data(), GL_STATIC_DRAW); }
     V3 sun = norm(TIMES[timeIndex].sun); GLenum depthAtt = GL_DEPTH_ATTACHMENT;
-    std::sort(insts.begin(), insts.end(), [&](const Inst& a, const Inst& b) { V3 p = a.p - cam.eye, q = b.p - cam.eye; return dot(p, p) < dot(q, q); }); carNear = 0; for (const Inst& i : insts) carNear += len(i.p - cam.eye) < 32;
+    std::sort(insts.begin(), insts.end(), [&](const Inst& a, const Inst& b) { V3 p = a.p - cam.eye, q = b.p - cam.eye; return dot(p, p) < dot(q, q); }); std::stable_partition(insts.begin(), insts.end(), [](const Inst& i) { return i.kind < 1.5f; }); carNear = trucks = 0; for (const Inst& i : insts) if (i.kind > 1.5f) trucks++; else carNear += len(i.p - cam.eye) < 32;
     if (!insts.empty()) upload(instVbo, insts.data(), insts.size() * sizeof(Inst));
     glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE); glDepthFunc(GL_LEQUAL); glDisable(GL_BLEND); glDisable(GL_SCISSOR_TEST); glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
     glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.5f, 2);

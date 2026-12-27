@@ -57,6 +57,23 @@ struct CarShape {
             for (int s = -1; s <= 1; s += 2) { V3 c{s * w * .74f, e > 0 ? .545f : .66f, o * (LEN + .018f)}; slab(c, {.135f,.062f,.045f}, DARK, .7f); slab(c + V3{0,0,o * .012f}, {.122f,.050f,.040f}, e > 0 ? V3{1,.94f,.80f} : V3{.85f,.05f,.03f}, 1); } }
         slab({0, .22f, 0}, {.72f,.02f,2.1f}, DARK * .3f, .7f); // underneath
     }
+    // A box lorry: a flat-nosed cab, a tall ribbed body behind it, twin rear axles. Its roof is at TRUCK_TOP.
+    static constexpr float TRUCK_TOP = 3.35f;
+    void buildTruck() {
+        const V3 PAINT{.05f,.07f,.08f}, DARK{.035f,.036f,.04f}, GLASS{.05f,.07f,.08f}, STEEL{.62f,.63f,.65f}, BOX{.60f,.59f,.55f}; const float F = 3.55f, B = -4.15f, C = 1.75f;
+        // cab: side profile swept across, with a leaning windscreen
+        const V2 pr[] = {{F,.42f},{F + .03f,1.15f},{F - .02f,1.42f},{F - .34f,2.42f},{F - .55f,2.60f},{C,2.64f}}; for (int i = 0; i < 5; i++) { V2 a = pr[i], b = pr[i + 1]; const bool g = i == 2; float w = g ? .98f : 1.08f; V3 n = norm(V3{0, a.x - b.x + .001f, b.y - a.y}); uint32_t c = rgba(g ? GLASS : PAINT, g ? .5f : .2f); V3 p{-w,a.y,a.x}, q{w,a.y,a.x}, r{w,b.y,b.x}, t{-w,b.y,b.x}; tri(p, q, r, n, n, n, c); tri(p, r, t, n, n, n, c);
+            if (g) for (int s = -1; s <= 1; s += 2) { V3 u{s * .98f,a.y,a.x + .004f}, v2{s * 1.08f,a.y,a.x + .004f}, x{s * 1.08f,b.y,b.x + .004f}, y{s * .98f,b.y,b.x + .004f}; tri(u, v2, x, n, n, n, rgba(PAINT, .2f)); tri(u, x, y, n, n, n, rgba(PAINT, .2f)); } }
+        for (int s = -1; s <= 1; s += 2) { float x = s * 1.08f; V3 n{float(s),0,0}; for (int i = 0; i < 5; i++) { V2 a = pr[i], b = pr[i + 1]; tri({x,a.y,a.x}, {x,b.y,b.x}, {x,1.2f,C}, n, n, n, rgba(PAINT, .2f)); } tri({x,.42f,F}, {x,1.2f,C}, {x,.42f,C}, n, n, n, rgba(PAINT, .2f));
+            slab({s * 1.085f, 1.86f, 2.52f}, {.006f,.36f,.46f}, GLASS, .5f); slab({s * 1.10f, 1.22f, 2.05f}, {.014f,.018f,.09f}, STEEL, .8f); slab({s * 1.27f, 1.95f, 3.20f}, {.10f,.22f,.05f}, DARK, .7f); slab({s * 1.02f, .36f, 2.0f}, {.10f,.05f,.24f}, DARK, .7f);
+            slab({s * .78f, .80f, F + .035f}, {.17f,.09f,.03f}, {1,.94f,.80f}, 1); slab({s * .92f, .74f, B - .03f}, {.10f,.13f,.03f}, {.85f,.05f,.03f}, 1); slab({s * 1.0f, .62f, -.35f}, {.06f,.14f,1.5f}, DARK, .7f); }
+        slab({0, 1.02f, F + .035f}, {.52f,.13f,.02f}, DARK * .6f, .7f); if (fine) for (int i = 0; i < 4; i++) slab({0, .93f + i * .06f, F + .058f}, {.50f,.010f,.006f}, STEEL * .8f, .8f); slab({0, .46f, F + .05f}, {1.08f,.13f,.08f}, DARK, .7f); slab({0, .72f, -.3f}, {.45f,.12f,3.8f}, DARK * .6f, .7f);
+        // the box, a painted band low on its sides, ribs, roof rails and two rear doors
+        slab({0, (.98f + TRUCK_TOP) / 2, (C - .14f + B) / 2}, {1.22f, (TRUCK_TOP - .98f) / 2, (C - .14f - B) / 2}, BOX, .7f); for (int s = -1; s <= 1; s += 2) { slab({s * 1.225f, 1.30f, (C - .14f + B) / 2}, {.008f,.20f,(C - .2f - B) / 2}, PAINT, .2f); slab({s * 1.20f, TRUCK_TOP - .04f, (C - .14f + B) / 2}, {.05f,.05f,(C - .14f - B) / 2}, STEEL * .7f, .8f); if (fine) { for (int i = 0; i < 11; i++) slab({s * 1.225f, 2.38f, B + .35f + i * .5f}, {.014f,.86f,.022f}, BOX * .8f, .7f); slab({s * .30f, 2.1f, B - .02f}, {.018f,1.05f,.02f}, STEEL, .8f); } }
+        slab({0, 2.1f, B - .006f}, {.012f,1.10f,.008f}, DARK, .7f); slab({0, .50f, B - .02f}, {1.1f,.07f,.05f}, DARK, .7f);
+        // wheels: the car's, larger and set wider
+        for (float z : {2.62f, -1.95f, -3.05f}) for (int s = -1; s <= 1; s += 2) { size_t from = v.size(); wheel(float(s), 0, DARK, STEEL); for (size_t i = from; i < v.size(); i++) { V3& q = v[i].p; q = {q.x + s * .22f, q.y * 1.5f, q.z * 1.5f + z}; } }
+    }
     void wheel(float s, float cz, V3 DARK, V3 STEEL) {
         struct Pr { float r, x; V3 c; float a; }; const Pr pr[] = {{WR - .035f,-.105f,DARK,.7f},{WR - .008f,-.095f,DARK,.7f},{WR,-.070f,DARK,.7f},{WR,.055f,DARK,.7f},{WR - .010f,.078f,DARK,.7f},{WR - .075f,.092f,DARK,.7f},{WR - .092f,.086f,DARK,.7f},{WR - .092f,.086f,STEEL,.8f},{WR - .104f,.078f,STEEL,.8f},{WR - .118f,.030f,STEEL * .5f,.8f}};
         const int S = fine ? 28 : 9; const float X = .775f; for (int i = 0; i + 1 < int(sizeof pr / sizeof *pr); i++) { if (i == 6 || (!fine && (i == 0 || i == 2 || i == 5))) if (fine || i == 6) continue; const Pr &a = pr[i], &b = pr[i + 1]; float dr = b.r - a.r, dx = b.x - a.x, l = std::max(hypotf(dr, dx), 1e-5f), nr = dx / l, nx = -dr / l;

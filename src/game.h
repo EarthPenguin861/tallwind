@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include "render.h"
 #include "audio.h"
 #include "barks.h"
@@ -18,7 +19,7 @@ enum FoeKind { FOE_GUARD, FOE_GUNNER, FOE_SHIELD, FOE_DRONE, FOE_BRUTE, FOE_BOSS
 inline bool isBoss(FoeKind k) { return k == FOE_BOSS || k == FOE_GADFLY || k == FOE_WEAVER; }   // FOE_BOSS is Glitch's walker; FOE_NODE a Loom anchor
 enum Gadget { G_BIND, G_KNOT, G_GUST, G_COUNT };
 struct Puck { V3 p, v; float t; bool set; };
-struct Foe { FoeKind kind; V3 pos, vel, home; float yaw = 0, hp = 1, maxHp = 1, t = 0, cool = 1, stun = 0, deadT = 0, flash = 0; int act = 0; bool dead = false, air = false, hitDone = false; Rig rig; int strafe = 1; int shield = 0, volley = 0; float tied = 0, stuck = 0; bool coming = false; float wait = 0; V3 to; /* on the way in through the door */ float hung = 0, rope = 0, sway = 0, swayV = 0; V3 hook, from, pin; /* strung up on his thread */ };
+struct Foe { FoeKind kind; V3 pos, vel, home; float yaw = 0, hp = 1, maxHp = 1, t = 0, cool = 1, stun = 0, deadT = 0, flash = 0; int act = 0; bool dead = false, air = false, hitDone = false; Rig rig; int strafe = 1; int shield = 0, volley = 0; float tied = 0, stuck = 0; bool coming = false; float wait = 0; V3 to; /* on the way in through the door */ bool calm = false, leg = false; float alert = 0; V3 beat; /* walking a beat, nothing noticed yet */ float hung = 0, rope = 0, sway = 0, swayV = 0; V3 hook, from, pin; /* strung up on his thread */ };
 struct Particle { V3 p, v, col; float r, life, max, grav; bool glow; };
 struct Shot { V3 p, v; float life; bool wave; float r; };
 struct Car { int axis, lane; float t, speed, cur; V3 col; float kind; };
@@ -28,7 +29,12 @@ struct Activity { ActKind kind; V3 at; std::string name; int best = 0; bool done
 enum class Screen { Title, Play, Pause, Map, Settings, Controls, Scene, Bench, Credits, Look, Ask, Code, Notes, Choose, Wardrobe };
 enum Use { U_NONE, U_DOOR, U_FIND, U_LOCK, U_CHANGE };
 struct Extra { int who = 0; /* a cast member, or -1 and -2 for a man or a woman nobody knows */ Rig rig; Palette pal; V3 pos; std::vector<V3> way; float wait = 0; bool low = false, goes = false, held = false; };   // people with something to do: goes, out of the door and away; held, a hostage
+struct Light { V3 mid, side, at, from; float phase = 0, on = 0; };   // a searchlight: where it sweeps, what it points at, the drone that holds it
+struct Need { V3 pos; float left = 0, full = 1; int who = -1, state = 0; Rig rig; Palette pal; };   // somebody on a burning roof: 0 waiting, 1 out, 2 too late
 struct Game {
+    // the special mission steps, see missions.cpp
+    std::vector<Light> lights; std::vector<Need> needs; std::vector<V3> road; V3 truck, setFrom, cargo, cargoV, grip[2]; float truckYaw = 0, truckV = 0, seen = 0, strain = 0, brakeT = 0, ropeT = 0, stopT = 0, hop = 0, setTotal = 0; int roadAt = 0, riding = 0, caught = 0, brakes = 0, need = 3, setTold = 0, loadWho = -1, tries = 0; bool loadOn = false; Rig loadRig;
+    static bool isSet(StageKind k); void clearSet(); void enterSet(const Stage& s, V3 from); bool stepSet(const Stage& s, float dt); void retrySet(const char* why); void shakeLoad(float k); float markAt() const; bool calmFoe(Foe& f, float dt); int quietOne() const; bool takeDown(); void drawSet(); void drawSetFx(); void setHud(const std::function<void(V3, V3, const std::string&)>& mark);
     Player p; std::vector<Foe> foes; std::vector<Particle> parts; std::vector<Shot> shots; std::vector<Car> cars; std::vector<Walker> walkers; std::vector<Activity> acts;
     Pad pad, prev; float duel = 0; V3 duelAt; float time = 0, camYaw = 0, camPitch = .12f, camDist = 6, camNow = 6, camIdle = 0, fov = 1.1f, shake = 0, slow = 0, hitStop = 0; V3 camAt; bool camInit = false;
     float wardT = 0, wardFar = 3, wardTurn = 0, wardZoom = 0; Screen screen = Screen::Title; int menu = 0; float menuT = 0; bool wantExit = false;
@@ -70,4 +76,5 @@ private:
     void addXp(int n); void say(const std::string& w, const std::string& t) { lines.push_back({w, t}); } void note(const std::string& a, const std::string& b = "") { toast = a; toastSub = b; toastT = 3.2f; }
     void burst(V3 at, int n, V3 col, float speed, float r, float life, bool glow, float grav = 9); void hud(); void map(float x, float y, float w, float h, V2 c, float scale, float rot, bool full); void menus(float dt); void drawMenus(); void drawWorldFx(); void drawScarf(); int nearestAct(float r);
 };
+V3 roofNear(V3 c, float dist, float ang, float y);
 extern Game game;

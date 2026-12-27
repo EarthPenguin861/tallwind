@@ -3121,6 +3121,153 @@
 "text": "It still fits. That's the saddest thing about it.",
 "say": "It still fits. That's the saddest thing about it."
 },
+"81b88c12": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "Fires on the roofs. You can't be everywhere at once, so pick.",
+"say": "Fires on the roofs. You can't be everywhere at once, so pick."
+},
+"6ec5bf08": {
+"who": "Sentry",
+"part": "sentry",
+"mood": "flat",
+"text": "There! By the door!",
+"say": "There! By the door!"
+},
+"3c959433": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Too close. Back off.",
+"say": "Too close. Back off."
+},
+"552094d2": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Okay. I'm on. Now what?",
+"say": "Okay. I'm on. Now what?"
+},
+"1576eb93": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "And... parked.",
+"say": "And,  parked."
+},
+"451e39db": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "Searchlights again. Go around the beams, not through them.",
+"say": "Searchlights again. Go around the beams, not through them."
+},
+"5cfd2cdd": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "They've got searchlights up. Stay out of the beams.",
+"say": "They've got searchlights up. Stay out of the beams."
+},
+"16d7fbaa": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Quiet feet. Quiet hands. Quiet mouth, ideally.",
+"say": "Quiet feet. Quiet hands. Quiet mouth, ideally."
+},
+"7a6afe01": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Quiet. I can do quiet.",
+"say": "Quiet. I can do quiet."
+},
+"0bfb2f22": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "There's the van. Stay high, stay back.",
+"say": "There's the van. Stay high, stay back."
+},
+"5bca4aac": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Follow that van. I've always wanted to say that.",
+"say": "Follow that van. I've always wanted to say that."
+},
+"c643cfb3": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Another one with no brakes. I'm starting to see a pattern.",
+"say": "Another one with no brakes. I'm starting to see a pattern."
+},
+"595ca961": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "That truck has no brakes. Why does nothing here have brakes?",
+"say": "That truck has no brakes. Why does nothing here have brakes?"
+},
+"e83a68bd": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Hold still. This is my first day as a bus.",
+"say": "Hold still. This is my first day as a bus."
+},
+"9d802111": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Don't drop it. Don't drop it. Don't drop it.",
+"say": "Don't drop it. Don't drop it. Don't drop it."
+},
+"8607e896": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Nothing to see. Nobody to see it.",
+"say": "Nothing to see. Nobody to see it."
+},
+"bc71beec": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Shh. Nap time.",
+"say": "Shh. Nap time."
+},
+"54c66804": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "They've seen me. Great. Fantastic.",
+"say": "They've seen me. Great. Fantastic."
+},
+"4d474afc": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Again? I'm wearing dark colours!",
+"say": "Again? I'm wearing dark colours!"
+},
+"cd35d0a7": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "I wasn't fast enough. I'm never fast enough.",
+"say": "I wasn't fast enough. I'm never fast enough."
+},
+"7e0e49d7": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Everyone's out. Everyone.",
+"say": "Everyone's out. Everyone."
+},
 "3a485865": {
 "who": "Alex",
 "part": "alex",

@@ -232,8 +232,8 @@ col+=c*uKeyC*(max(dot(n,uKey),0.)+pow(max(dot(n,normalize(uKey-v)),0.),s.z)*s.w*
  o=tone(fogit(col+vC*vG*1.25,vP));}
 )";
 #define CARV "layout(location=0)in vec3 aP;layout(location=1)in vec4 aN;layout(location=2)in vec4 aC;layout(location=5)in vec4 iP;layout(location=6)in vec4 iC;uniform mat4 uVp;vec3 rt(vec3 p){float s=sin(iP.w),c=cos(iP.w);return vec3(p.x*c+p.z*s,p.y,-p.x*s+p.z*c);}\n"
-static const char* CARD_V = CARV "void main(){vec3 p=aP;if(iC.w>.5&&p.y>1.)p.y*=1.35;gl_Position=uVp*vec4(rt(p)+iP.xyz,1.);}";
-static const char* CAR_V = CARV "uniform float uLights;out vec3 vP,vN,vC,vB;out vec2 vA;flat out float vG;flat out int vM;void main(){vec3 p=aP;if(iC.w>.5&&p.y>1.)p.y*=1.35;vP=rt(p)+iP.xyz;vN=rt(aN.xyz);vC=aC.a<.4?iC.rgb:aC.rgb;vB=p*.3+iC.rgb*5.;vA=vec2(mix(.45,1.,smoothstep(.1,.9,p.y)),.5);vG=aC.a>.9?uLights*1.2+.08:0.;vM=aC.a<.4?2:aC.a<.6?4:aC.a>.9?7:aC.a>.75?3:9;gl_Position=uVp*vec4(vP,1.);}";
+static const char* CARD_V = CARV "void main(){vec3 p=aP;if(iC.w>.5&&iC.w<1.5&&p.y>1.)p.y*=1.35;gl_Position=uVp*vec4(rt(p)+iP.xyz,1.);}";
+static const char* CAR_V = CARV "uniform float uLights;out vec3 vP,vN,vC,vB;out vec2 vA;flat out float vG;flat out int vM;void main(){vec3 p=aP;if(iC.w>.5&&iC.w<1.5&&p.y>1.)p.y*=1.35;vP=rt(p)+iP.xyz;vN=rt(aN.xyz);vC=aC.a<.4?iC.rgb:aC.rgb;vB=p*.3+iC.rgb*5.;vA=vec2(mix(.45,1.,smoothstep(.1,.9,p.y)),.5);vG=aC.a>.9?uLights*1.2+.08:0.;vM=aC.a<.4?2:aC.a<.6?4:aC.a>.9?7:aC.a>.75?3:9;gl_Position=uVp*vec4(vP,1.);}";
 static const char* WATER_V = "uniform mat4 uVp;uniform vec3 uEye;out vec3 vP;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vP=vec3(q.x*3200.,-2.6,q.y*3200.);gl_Position=uVp*vec4(vP,1.);}";
 static const char* WATER_F = R"(
 in vec3 vP;out vec4 o;

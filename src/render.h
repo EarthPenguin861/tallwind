@@ -55,6 +55,6 @@ public: struct Mirror { V3 n; float d; }; std::vector<Mirror> mirrors; private: 
     GLuint cityVao = 0, cityVbo = 0, cityIbo = 0, bodyVao[BODY_COUNT][3] = {}, grain = 0, surf = 0, nrm = 0, fxVao = 0, fxVbo = 0, uiVao = 0, uiVbo = 0, instVao = 0, instVbo = 0, emptyVao = 0; int bodyN[BODY_COUNT][3] = {}, carN = 0;
     GLuint pCity = 0, pCityD = 0, pBody = 0, pBodyD = 0, pCar = 0, pCarD = 0, pWater = 0, pSky = 0, pFx = 0, pUi = 0, pPost = 0, pDown = 0, pBlur = 0, noise = 0, fontTex = 0;
     V3 focus; M4 farVp, nearVp; int farTime = -1;
-    void drawCity(const M4& vp, int part, int far = 0); GLuint pWall = 0; void drawBodies(GLuint p, bool depth, bool main = false); void drawCars(GLuint p, bool depth); int carAt[2] = {}, carCount[2] = {}, carNear = 0; void common(GLuint p); void upload(GLuint vbo, const void* d, size_t n);
+    void drawCity(const M4& vp, int part, int far = 0); GLuint pWall = 0; void drawBodies(GLuint p, bool depth, bool main = false); void drawCars(GLuint p, bool depth); int carAt[4] = {}, carCount[4] = {}, carNear = 0, trucks = 0; /* kind 2, drawn last */ void common(GLuint p); void upload(GLuint vbo, const void* d, size_t n);
 };
 extern Renderer gfx;

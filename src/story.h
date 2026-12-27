@@ -13,7 +13,14 @@ enum StageKind { ST_GO, ST_FIGHT, ST_RINGS, ST_CHASE, ST_STREET, ST_TOWER, ST_BO
     ST_MARK,    // get to a landmark; a: which one
     ST_HANG,    // hang up a: so many of them
     ST_CHOICE,  // something only the player can decide; a: which choice
-    ST_FALL };  // the drop from the tower with no power
+    ST_FALL,
+    ST_HUNT,    // cross the city without the searchlights finding him; a, b: how far and which way
+    ST_SNEAK,   // get to a place past Sentries who have not seen him; a: which place
+    ST_TAIL,    // follow a van unseen; a: blocks at least
+    ST_RUNAWAY, // stop a truck without brakes; a: threads it takes
+    ST_CARRY,   // bring something over the roofs without shaking it; foes "I": it is Ilse
+    ST_RESCUE,  // a: people in trouble at once, b: how many may be lost
+   };  // the drop from the tower with no power
 struct Beat { Cast who; const char* text; int shot; bool radio = false; int pick = 0; };   // shot 0 wide, 1 on the speaker, 2 low angle; pick: only said after that choice, see picked()
 // foes: g sentry, r gunner, s shield, d drone, b brute, n Loom anchor; bosses: G Gadfly, X Glitch's walker, W the Weaver
 // b: 1 on a fight means it happens outside again
