@@ -201,7 +201,9 @@ void Game::startAct(int i) {
     cur = i; lastAct = -1; stage = 0; wave = 0; timer = 0; limit = 0; path.clear(); pathAt = 0; hasGoal = false; slowT = 0; leaving = false; foes.clear(); shots.clear(); Activity& a = acts[i]; sfx(S_PICK); V3 c = a.at;
     if (a.kind == A_STORY || a.kind == A_CASE) { const Chapter& h = book(i); if (todPick < 0) gfx.timeIndex = h.tod; lines.clear(); lineT = 0; note(h.name, a.kind == A_CASE ? std::string("Side case") : "Chapter " + std::to_string(story + 1)); stageAt = 0; enterStage(); openScene(h.open, false);
     } else if (a.kind == A_DELIVERY) { Rng g{uint32_t(a.data * 991 + 7)}; goal = roofNear(c, 210 + a.data * 28, g.f(-PI, PI), 40); hasGoal = true; limit = 18 + len(goal - c) / 8.5f; objective = "Deliver to the " + a.name; for (char& ch : objective) (void)ch; note(a.name, "Delivery, paid in cash"); }
-    else if (a.kind == A_RUN) { path = makeLine(c, 9 + a.data, uint32_t(a.data + 3), 10); limit = 40 + path.size() * 16.f; objective = "Ride through every ring"; note(a.name, "Ring run"); }
+    else if (a.kind == A_RUN) { path = makeLine(c, 9 + a.data, uint32_t(a.data + 3), 10); for (V3& q : path) { // a ring hangs only where threads can carry him: lower it until enough walls are in reach
+            auto holds = [&](V3 at) { int n = 0; for (int d = 0; d < 16; d++) for (float e : {.4f, .7f, 1.f}) { V3 u = yawDir(d * PI / 8) * cosf(e); u.y = sinf(e); Hit h = city.ray(at - V3{0,8,0}, u, 46, true); if (h.box >= 0 && h.t > 8 && h.p.y > at.y) n++; } return n; };
+            const float low = city.floorAt(q) + 15; V3 best = q; int most = holds(q); for (V3 t = q; most < 6 && t.y > low;) { t.y = std::max(low, t.y - 2); int n = holds(t); if (n > most) { most = n; best = t; } } q = best; } limit = 40 + path.size() * 16.f; objective = "Ride through every ring"; note(a.name, "Ring run"); }
     else { objective = "Shut down the Sentries"; note(a.name, "Apex post"); wave = 1; static const char* w1[] = {"ggg","ggr","ggsd","gsrd","gssr","ggsrd"}; squad(w1[a.data % 6], c); }
 }
 void Game::finishAct(bool ok, const std::string& why) {

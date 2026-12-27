@@ -28,7 +28,7 @@ inline void leg(Sculpt& s, int q, const Build& b) {
     s.cone({h,.49f,.004f}, {h,.10f,-.006f}, .046f*g, .031f*g, .025f); s.egg({h - .010f*o,.362f,-.028f}, {.036f*g,.095f,.036f*g + .005f*m}, .02f); s.egg({h + .014f*o,.374f,-.024f}, {.032f*g,.085f,.033f*g}, .02f);
 }
 inline void hand(Sculpt& s, int q, float g, float curl = 1) { // relaxed, palm to the thigh, thumb forward
-    if (BODY) { s.at(Z_ARM, q); s.body(BODY, 0, .0022f); s.block({.185f*q,.775f,0}, {.12f,.135f,.12f}, .002f, .004f).keep(); return; }
+    if (BODY) { s.at(Z_ARM, q); s.body(BODY, 0, .0022f); s.block({.185f*q,.775f,.006f}, {.11f,.145f,.064f}, .002f, .004f).keep(); s.block({.100f*q,.76f,-.092f}, {.048f,.060f,.039f}, .001f, .002f).cut(); return; } // the hand alone, not the thigh behind it
     float x = .185f * q, o = float(q); s.at(Z_ARM, q); s.cone({x,.905f,0}, {x,.870f,.002f}, .027f*g, .026f*g, .012f); s.block({x,.838f,.003f}, {.0155f*g,.043f,.039f*g}, .014f, .014f); s.egg({x - .004f*o,.850f,.026f}, {.016f*g,.032f,.018f*g}, .012f);
     static const float z[4] = {.031f,.0105f,-.010f,-.0295f}, L[4] = {.072f,.080f,.074f,.058f}; for (int i = 0; i < 4; i++) { float t = L[i], c = curl * (1 + .12f * i); V3 a{x,.800f,z[i]*g}, b{x - .008f*o*c,.800f - t*.46f,z[i]*g*1.02f}, d{x - .026f*o*c,.800f - t*(.96f - .12f*c),z[i]*g}; s.cone(a, b, .0108f*g, .0098f*g, .006f); s.cone(b, d, .0098f*g, .0082f*g, .003f); }
     s.cone({x - .004f*o,.866f,.032f}, {x - .010f*o,.822f,.055f}, .0135f*g, .0115f*g, .010f); s.cone({x - .010f*o,.822f,.055f}, {x - .016f*o,.788f,.056f}, .0115f*g, .0092f*g, .004f);
