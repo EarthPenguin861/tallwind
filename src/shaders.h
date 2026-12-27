@@ -17,7 +17,11 @@ vec3 mirror(vec3 r,vec3 p,float rough){
  vec3 sky=mix(uHor,uZen,1.-exp(-max(r.y,0.)*2.6))+uSunCol*(pow(max(dot(r,uSun),0.),mix(60.,6.,rough))*mix(.55,.14,rough)),wall=mix(uHor*.20+uAmb*.16,uHor*.34+uAmb*.10,h1(id+7.));
  float win=step(.35,fract(a*6.))*step(.42,fract(r.y*22.));wall*=mix(1.+.75*(win-.4),1.,smoothstep(.02,.25,rough));wall+=vec3(1.,.70,.36)*win*step(.55,h1(floor(a*6.)+floor(r.y*22.)*31.))*uLights*.35*(1.-rough);
  vec3 c=mix(wall,sky,smoothstep(h-e,h+e,r.y));return mix(uHor*.11+uAmb*.09,c,smoothstep(-.03-e,.02+e*.5,r.y));}
-float shade(vec3 p,vec3 n){vec3 q=(uNear*vec4(p+n*.045,1.)).xyz*.5+.5;vec2 e=abs(q.xy-.5);float m=max(e.x,e.y),f=1.;
+float shade(vec3 p,vec3 n){
+#ifdef DISTANT
+ vec3 r=(uFar*vec4(p+n*.7,1.)).xyz*.5+.5;return texture(uFarT,vec3(r.xy,r.z-.0006));
+#else
+ vec3 q=(uNear*vec4(p+n*.045,1.)).xyz*.5+.5;vec2 e=abs(q.xy-.5);float m=max(e.x,e.y),f=1.;
  if(m>.42){vec3 r=(uFar*vec4(p+n*.7,1.)).xyz*.5+.5;f=texture(uFarT,vec3(r.xy,r.z-.0006));}
  if(m<.5){float k=1.;
 vec2 o=vec2(.055,.032)/uPen.y;
@@ -32,7 +36,9 @@ vec2 o=vec2(.055,.032)/uPen.y;
  else k=(texture(uNearT,vec3(q.xy+o,q.z-.0009))+texture(uNearT,vec3(q.xy-o,q.z-.0009)))*.5;
 #endif
  f=mix(k,f,smoothstep(.42,.5,m));}
- return f;}
+ return f;
+#endif
+}
 vec3 fogit(vec3 c,vec3 p){vec3 v=p-uEye;float d=length(v);v/=d;float f=1.-exp(-d*uFog*exp(-max(p.y,0.)*.004)),s=max(dot(v,uSun),0.);return mix(c,uHor*.92+uSunCol*(.12*s*s*s),f);}
 vec4 tone(vec3 c){c*=uExp;c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);return vec4(sqrt(clamp(c,0.,1.)),0.);}
 // Layered noise. Scales and angles that never line up, so the sum has no visible repeat. All are centred on 0.
@@ -62,7 +68,7 @@ vec4 surf(vec2 u,float l,float n){
 // Worn patches show their cracks in full, the rest only faintly.
 vec3 relief(vec2 u,float l,vec2 big){
 #ifdef NOBUMP
- return vec3(0.,0.,1.);
+ return vec3(0.,0.,.93);
 #endif
  float n=big.y+.5,k=smoothstep(.02,.17,big.x*.6-big.y*.8),w;vec4 q=twin(u,8.,n,w);vec3 t=mix(texture(uNrm,vec3(q.xy,l)).rgb,texture(uNrm,vec3(q.zw,l)).rgb,w);return vec3((t.xy*2.-1.)*mix(.38,1.,k),mix(1.,t.z,.18+.82*k));}
 float h21(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
@@ -236,15 +242,16 @@ static const char* BLUR_F = "in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform
 // Screen-space ambient occlusion at half size. Stored depth is linear across any flat surface, so the two ends of a pair
 // average to the middle there; where they come out nearer, the surface folds inwards and gets less light.
 static const char* AO_F = R"(
-in vec2 vUv;out vec4 o;uniform highp sampler2D uD;uniform vec2 uS,uTan;const float N=.15,F=3000.;
+in vec2 vUv;out vec4 o;uniform highp sampler2D uD;uniform vec2 uS,uTan;uniform int uN;const float N=.15,F=3000.;
 void main(){ivec2 at=ivec2(gl_FragCoord.xy)*2,size=textureSize(uD,0);float d=texelFetch(uD,at,0).r,z=N*F/(F-d*(F-N));if(z>170.){o=vec4(1.,0.,0.,1.);return;}
  ivec2 c=ivec2(gl_FragCoord.xy)&3;float j=float(((c.x*4+c.y)*7)&15)/16.,R=.85+z*.012,sum=0.,k=z*z/N;vec2 r=R/(2.*z*uTan);r*=min(1.,.11/r.y)*uS*vec2(size);ivec2 lim=ivec2(uS*vec2(size))-1;
- for(int i=0;i<6;i++){float a=(float(i)+j)*2.618,l=(float(i)+.35+j*.6)/6.;l=.06+.94*l*l;ivec2 e=ivec2(round(vec2(cos(a),sin(a))*r*l)); // whole pixels both ways, or slanted surfaces would not cancel out
+ for(int i=0;i<uN;i++){float a=(float(i)+j)*2.618,l=(float(i)+.35+j*.6)/float(uN);l=.06+.94*l*l;ivec2 e=ivec2(round(vec2(cos(a),sin(a))*r*l)); // whole pixels both ways, or slanted surfaces would not cancel out
   ivec2 A=at+e,B=at-e;if(any(lessThan(min(A,B),ivec2(0)))||any(greaterThan(max(A,B),lim)))continue;float p=(d-texelFetch(uD,A,0).r)*k,q=(d-texelFetch(uD,B,0).r)*k,s=R*l;
   float in_=(p+q)*.5/s,near=max(p,q)/R;sum+=clamp((in_-.07)*1.25,0.,1.)*(1.-smoothstep(.8,1.7,near));}
- float a=1.-sum/6.;a=mix(a*(.45+.55*a),1.,smoothstep(70.,165.,z));o=vec4(a,1./(1.+z*.12),0.,1.);}
+ float a=1.-sum/float(uN);a=mix(a*(.45+.55*a),1.,smoothstep(70.,165.,z));o=vec4(a,1./(1.+z*.12),0.,1.);}
 )";
 static const char* AOB_F = "in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uPx,uS;void main(){vec2 u=vUv*uS,lim=uS-uPx;float g=texture(uT,u).g,s=0.,w=0.;for(int i=0;i<4;i++){vec2 t=texture(uT,min(u+uPx*(vec2(i&1,i>>1)*2.-1.5),lim)).rg;float k=1./(.02+abs(t.g-g));s+=t.r*k;w+=k;}o=vec4(s/w,g,0.,1.);}";
+static const char* COPY_F = "in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uS;void main(){o=vec4(texture(uT,min(vUv*uS,uS-vec2(.0004,.0007))).rgb,1.);}";
 static const char* POST_F = R"(
 in vec2 vUv;out vec4 o;uniform sampler2D uT,uB,uA;uniform float uAo;uniform float uBlur,uDim,uSat;uniform vec2 uS,uFx;uniform vec4 uFlash;
 // Smooths stair-steps: find the direction of the edge from the corners' brightness, then blend along it.

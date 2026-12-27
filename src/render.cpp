@@ -48,13 +48,14 @@ static void colorTarget(int w, int h, GLuint& fbo, GLuint& tex) {
 }
 void Renderer::programs() { // everything that is lit; the switches leave out one effect each, to measure it
     std::string L; for (auto& o : {std::pair<char, const char*>{'p', "NOPEN"}, {'b', "NOBUMP"}, {'k', "NOGRAIN"}, {'r', "NOMIRROR"}, {'t', "NOTWIN"}, {'f', "NOFINE"}}) if (skip(o.first)) L += std::string("#define ") + o.second + "\n"; L += GL_LIT;
-    pWall = compile(CITY_V, "#define WALL\n" + L + CITY_F); pCity = compile(CITY_V, L + CITY_F); pBody = compile(BODY_V, L + BODY_F); pCar = compile(CAR_V, L + BODY_F); pTwin = compile(TWIN_V, L + BODY_F); pWater = compile(WATER_V, L + WATER_F); pSky = compile(FULL_V, L + SKY_F); pRoom = compile(ROOM_V, L + ROOM_F);
+    pWall = compile(CITY_V, "#define WALL\n" + L + CITY_F); pCity = compile(CITY_V, L + CITY_F); { std::string D = "#define DISTANT\n"; for (const char* n : {"NOBUMP", "NOGRAIN", "NOFINE"}) if (L.find(std::string("#define ") + n + "\n") == std::string::npos) D += std::string("#define ") + n + "\n"; pWallFar = compile(CITY_V, "#define WALL\n" + D + L + CITY_F); pCityFar = compile(CITY_V, D + L + CITY_F); } pBody = compile(BODY_V, L + BODY_F); pCar = compile(CAR_V, L + BODY_F); pTwin = compile(TWIN_V, L + BODY_F); pWater = compile(WATER_V, L + WATER_F); pSky = compile(FULL_V, L + SKY_F); pRoom = compile(ROOM_V, L + ROOM_F);
 }
 void Renderer::setSkip(const char* s) {
-    for (GLuint p : {pWall, pCity, pBody, pCar, pWater, pSky, pRoom, pTwin}) glDeleteProgram(p); gSkip = s; programs();
+    for (GLuint p : {pWallFar, pCityFar, pWall, pCity, pBody, pCar, pWater, pSky, pRoom, pTwin}) glDeleteProgram(p); gSkip = s; programs();
     GLint ms = 0; glGetIntegerv(GL_MAX_SAMPLES, &ms); ms = std::min(ms, skip('m') ? 0 : 4); glBindRenderbuffer(GL_RENDERBUFFER, msCol); glRenderbufferStorageMultisample(GL_RENDERBUFFER, ms, GL_RGBA8, w, h); glBindRenderbuffer(GL_RENDERBUFFER, msDep); glRenderbufferStorageMultisample(GL_RENDERBUFFER, ms, GL_DEPTH_COMPONENT24, w, h);
 }
 void Renderer::flush() { glFinish(); }
+void Renderer::kick() { glFlush(); }
 bool Renderer::init(int ow, int oh, float scale) {
     outW = ow; outH = oh; w = int(ow * scale) & ~7; h = int(oh * scale) & ~7;
     programs(); pCityD = compile(DEPTH_V, DEPTH_F); pBodyD = compile(BODYD_V, DEPTH_F);
@@ -103,7 +104,7 @@ bool Renderer::init(int ow, int oh, float scale) {
     fxVao = vao(); glGenBuffers(1, &fxVbo); glBindBuffer(GL_ARRAY_BUFFER, fxVbo); attr(0, 3, GL_FLOAT, false, 24, 0); attr(1, 4, GL_UNSIGNED_BYTE, true, 24, 12); attr(2, 2, GL_FLOAT, false, 24, 16);
     uiVao = vao(); glGenBuffers(1, &uiVbo); glBindBuffer(GL_ARRAY_BUFFER, uiVbo); attr(0, 2, GL_FLOAT, false, 20, 0); attr(1, 2, GL_FLOAT, false, 20, 8); attr(2, 4, GL_UNSIGNED_BYTE, true, 20, 16);
     emptyVao = vao(); glBindVertexArray(0);
-    shadowTarget(FAR_RES, farFbo, farTex); shadowTarget(NEAR_RES, nearFbo, nearTex); colorTarget(w, h, fbo, tex);
+    shadowTarget(FAR_RES, farFbo, farTex); shadowTarget(NEAR_RES, nearFbo, nearTex); colorTarget(w, h, fbo, tex); colorTarget(w, h, midFbo, midTex); pCopy = compile(FULL_V, COPY_F);
     for (int i = 0; i < 2; i++) colorTarget(w / 4, h / 4, bloomFbo[i], bloomTex[i]);
     GLint ms = 0; glGetIntegerv(GL_MAX_SAMPLES, &ms); ms = std::min(ms, skip('m') ? 0 : 4);
     pAo = compile(FULL_V, AO_F); pAoB = compile(FULL_V, AOB_F);
@@ -131,12 +132,13 @@ bool Renderer::visible(V3 lo, V3 hi, const M4& m) const {
         if (n.x*(n.x>0?hi.x:lo.x) + n.y*(n.y>0?hi.y:lo.y) + n.z*(n.z>0?hi.z:lo.z) + d < 0) return false; }
     return true;
 }
-void Renderer::drawCity(const M4& vp, int part) { // part 0: everything, 1: window walls, 2: the rest; nearest blocks first
+static const float NEAR_BLOCKS = 66; // the near shadow map ends well inside this, and cracks and grain are too small to see beyond it
+void Renderer::drawCity(const M4& vp, int part, int far) { // far: 0 any distance, 1 only near blocks, 2 only distant ones. // part 0: everything, 1: window walls, 2: the rest; nearest blocks first
     static std::vector<std::pair<float, int>> order; order.clear();
     for (size_t i = 0; i < city.chunks.size(); i++) { const Chunk& c = city.chunks[i]; if (!visible(c.lo, c.hi, vp)) continue; V3 q{clampf(cam.eye.x, c.lo.x, c.hi.x), 0, clampf(cam.eye.z, c.lo.z, c.hi.z)}; order.push_back({len(q - flat(cam.eye)), int(i)}); }
     if (part) std::sort(order.begin(), order.end());
     glBindVertexArray(cityVao);
-    for (auto& o : order) { const Chunk& c = city.chunks[o.second]; int skip = o.first > 230 ? c.fine : 0, first = part == 2 ? c.first + c.walls : c.first, n = part == 1 ? c.walls : (part == 2 ? c.count - c.walls : c.count) - skip; if (n) { glDrawElements(GL_TRIANGLES, n, GL_UNSIGNED_INT, (void*)(size_t(first) * 4)); drawCalls++; } }
+    for (auto& o : order) { if (far && (o.first > NEAR_BLOCKS) != (far == 2)) continue; const Chunk& c = city.chunks[o.second]; int skip = o.first > (::skip('v') ? 110 : 230) ? c.fine : 0, first = part == 2 ? c.first + c.walls : c.first, n = part == 1 ? c.walls : (part == 2 ? c.count - c.walls : c.count) - skip; if (n) { glDrawElements(GL_TRIANGLES, n, GL_UNSIGNED_INT, (void*)(size_t(first) * 4)); drawCalls++; } }
 }
 void Renderer::drawTwins() { // drawn behind the surface they are seen in, and only as strongly as each pixel of it shines
     GLuint p = pTwin; GLint b = loc(p, "uB"), pal = loc(p, "uPal"), gl = loc(p, "uGlow"), sw = loc(p, "uSway"), hd = loc(p, "uHead"), fl = loc(p, "uFlip");
@@ -198,7 +200,7 @@ void Renderer::end() {
     GLuint texs[] = {farTex, nearTex, noise}; for (int i = 0; i < 3; i++) { glActiveTexture(GL_TEXTURE0 + i); glBindTexture(GL_TEXTURE_2D, texs[i]); } glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D, nearTex); glBindSampler(6, rawDepth); glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D_ARRAY, nrm); glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D_ARRAY, surf); glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_3D, grain); glActiveTexture(GL_TEXTURE0);
     common(pBody); { const TimeOfDay& t = TIMES[timeIndex]; u3(pBody, "uFill", (t.ambient * 1.15f + t.horizon * .30f) * fill); if (room >= 0) u3(pBody, "uFill", roomLight * (.22f + .45f * fill)); u3(pBody, "uKey", key); u3(pBody, "uKeyC", keyC); } drawBodies(pBody, false); common(pCar); if (room < 0) drawCars(pCar, false);
     if (room >= 0) { common(pRoom); glUniform1f(loc(pRoom, "uSunny"), rooms.r[room].sky); glUniform3fv(loc(pRoom, "uLamp"), 3, &at[0].x); glUniform3fv(loc(pRoom, "uLampC"), 3, &col[0].x); u3(pRoom, "uTint", {.55f,.85f,.90f}); float ft[16] = {}; int n = 0; for (const BodyDraw& b : bodies) if (n < 4 && b.kind < BODY_HAIR) { ft[n * 4] = b.pos.x; ft[n * 4 + 1] = b.pos.y; ft[n * 4 + 2] = b.pos.z; ft[n++ * 4 + 3] = 1; } glUniform4fv(loc(pRoom, "uFeet"), 4, ft); drawRoom(false); }
-    else if (!skip('c')) { common(pWall); drawCity(cam.vp, 1); common(pCity); drawCity(cam.vp, 2); }
+    else if (!skip('c')) { const bool lod = !skip('l'); common(pWall); drawCity(cam.vp, 1, lod); common(pCity); drawCity(cam.vp, 2, lod); if (lod) { common(pWallFar); drawCity(cam.vp, 1, 2); common(pCityFar); drawCity(cam.vp, 2, 2); } }
     if (!mirrors.empty() && !skip('y')) { common(pTwin); { const TimeOfDay& t = TIMES[timeIndex]; u3(pTwin, "uFill", room >= 0 ? roomLight * (.22f + .45f * fill) : (t.ambient * 1.15f + t.horizon * .30f) * fill); u3(pTwin, "uKey", key); u3(pTwin, "uKeyC", keyC); } drawTwins(); }
     glDisable(GL_CULL_FACE); glBindVertexArray(emptyVao); if (room < 0 && !skip('w')) { common(pWater); glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); }
     if (room < 0 && !skip('s')) { common(pSky); u3(pSky, "uF", cam.f); u3(pSky, "uR", cam.r); u3(pSky, "uU", cam.u); float t = tanf(cam.fov / 2); glUniform2f(loc(pSky, "uTan"), t * 16 / 9, t); glDrawArrays(GL_TRIANGLES, 0, 3); } drawCalls += 2;
@@ -217,11 +219,13 @@ void Renderer::end() {
     GLenum inv[] = {GL_COLOR_ATTACHMENT0, depthAtt}; if (!one) glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 2, inv); else if (!ao) glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &depthAtt);
     glActiveTexture(GL_TEXTURE0); glBindVertexArray(emptyVao); glViewport(0, 0, w / 4, h / 4); float sx = float(w) / fullW, sy = float(h) / fullH;
     auto pass = [&](GLuint p, GLuint dst, GLuint src, float px, float py) { glBindFramebuffer(GL_FRAMEBUFFER, dst); glUseProgram(p); glBindTexture(GL_TEXTURE_2D, src); glUniform1i(loc(p, "uT"), 0); glUniform2f(loc(p, "uPx"), px, py); glUniform2f(loc(p, "uS"), sx, sy); glDrawArrays(GL_TRIANGLES, 0, 3); };
-    if (ao && aoOk) { glViewport(0, 0, w / 2, h / 2); glBindFramebuffer(GL_FRAMEBUFFER, aoFbo[0]); glUseProgram(pAo); glBindTexture(GL_TEXTURE_2D, depTex); glUniform1i(loc(pAo, "uD"), 0); glUniform2f(loc(pAo, "uS"), sx, sy); float t = tanf(cam.fov / 2); glUniform2f(loc(pAo, "uTan"), t * 16 / 9, t); glDrawArrays(GL_TRIANGLES, 0, 3);
+    if (ao && aoOk) { glViewport(0, 0, w / 2, h / 2); glBindFramebuffer(GL_FRAMEBUFFER, aoFbo[0]); glUseProgram(pAo); glBindTexture(GL_TEXTURE_2D, depTex); glUniform1i(loc(pAo, "uD"), 0); glUniform1i(loc(pAo, "uN"), skip('j') ? 4 : 6); glUniform2f(loc(pAo, "uS"), sx, sy); float t = tanf(cam.fov / 2); glUniform2f(loc(pAo, "uTan"), t * 16 / 9, t); glDrawArrays(GL_TRIANGLES, 0, 3);
         pass(pAoB, aoFbo[1], aoTex[0], 2.f / fullW, 2.f / fullH); glViewport(0, 0, w / 4, h / 4); }
     if (!skip('q')) { pass(pDown, bloomFbo[0], tex, 1.f / fullW, 1.f / fullH); pass(pBlur, bloomFbo[1], bloomTex[0], 5.f / fullW, 0); pass(pBlur, bloomFbo[0], bloomTex[1], 0, 5.f / fullH); }
-    glBindFramebuffer(GL_FRAMEBUFFER, target); if (skip('u')) glViewport(0, 0, outW * 2 / 3, outH * 2 / 3); else glViewport(0, 0, outW, outH); glClear(GL_COLOR_BUFFER_BIT); glUseProgram(pPost); glBindTexture(GL_TEXTURE_2D, tex); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, bloomTex[0]); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, aoTex[1]); glActiveTexture(GL_TEXTURE0); glUniform1i(loc(pPost, "uA"), 2); glUniform1f(loc(pPost, "uAo"), ao && aoOk ? .85f : 0);
+    const bool mid = !skip('o'); // finish the picture at the size it was drawn, then enlarge it with a single read per pixel
+    glBindFramebuffer(GL_FRAMEBUFFER, mid ? midFbo : target); if (mid) glViewport(0, 0, w, h); else glViewport(0, 0, outW, outH); glClear(GL_COLOR_BUFFER_BIT); glUseProgram(pPost); glBindTexture(GL_TEXTURE_2D, tex); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, bloomTex[0]); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, aoTex[1]); glActiveTexture(GL_TEXTURE0); glUniform1i(loc(pPost, "uA"), 2); glUniform1f(loc(pPost, "uAo"), ao && aoOk ? .85f : 0);
     glUniform1i(loc(pPost, "uT"), 0); glUniform1i(loc(pPost, "uB"), 1); glUniform2f(loc(pPost, "uFx"), one ? 1.f / fullW : 0, 1.f / fullH); glUniform1f(loc(pPost, "uBlur"), blur); glUniform2f(loc(pPost, "uS"), sx, sy); glUniform1f(loc(pPost, "uDim"), dim); glUniform1f(loc(pPost, "uSat"), sat); glUniform4f(loc(pPost, "uFlash"), flashCol.x, flashCol.y, flashCol.z, flash); glDrawArrays(GL_TRIANGLES, 0, 3);
+    if (mid) { glBindFramebuffer(GL_FRAMEBUFFER, target); glViewport(0, 0, outW, outH); glClear(GL_COLOR_BUFFER_BIT); glUseProgram(pCopy); glBindTexture(GL_TEXTURE_2D, midTex); glUniform1i(loc(pCopy, "uT"), 0); glUniform2f(loc(pCopy, "uS"), sx, sy); glDrawArrays(GL_TRIANGLES, 0, 3); }
     cmds.back().count = int(ui.size()) - cmds.back().first;
     if (!ui.empty()) { upload(uiVbo, ui.data(), ui.size() * sizeof(UiVtx)); glBindVertexArray(uiVao); glUseProgram(pUi); glBindTexture(GL_TEXTURE_2D, fontTex); glUniform1i(loc(pUi, "uT"), 0); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         for (const UiCmd& c : cmds) { if (!c.count) continue; if (c.clipped) { float k = outW / 1920.f; glEnable(GL_SCISSOR_TEST); glScissor(int(c.clip[0]*k), int(outH - (c.clip[1]+c.clip[3])*k), int(c.clip[2]*k), int(c.clip[3]*k)); } else glDisable(GL_SCISSOR_TEST); glDrawArrays(GL_TRIANGLES, c.first, c.count); drawCalls++; }

@@ -18,7 +18,7 @@ struct Renderer {
     int outW = 0, outH = 0, w = 0, h = 0; float fill = 0; float res = 1; // res: share of the internal size in use, .55 to 1
     GLuint target = 0;
     Camera cam; int timeIndex = 0; float clock = 0, blur = 0, flash = 0; V3 flashCol{1,1,1}; float dim = 0, sat = 1, power = 1, closeUp = 4; // power: the city's own lights, 0 in the blackout
-    bool init(int outW, int outH, float scale); void setSkip(const char* s); void flush();
+    bool init(int outW, int outH, float scale); void setSkip(const char* s); void flush(); void kick();
     void begin(V3 focus);                           // resets the frame's draw lists
     void body(BodyKind k, const Rig& r, const Palette& p); void prop(BodyKind k, const M4& at, const Palette& p, V3 pos);
     void inst(const Inst& i) { insts.push_back(i); }
@@ -48,10 +48,10 @@ private:
 public: struct Mirror { V3 n; float d; }; std::vector<Mirror> mirrors; private: GLuint pTwin = 0; void drawTwins(); /* flat shiny surfaces near him, and the people in them */
     std::vector<BodyDraw> bodies; std::vector<Inst> insts; std::vector<FxVtx> fxA, fxG; std::vector<UiVtx> ui; std::vector<UiCmd> cmds;
     void programs(); GLuint pAo = 0, pAoB = 0, aoFbo[2] = {}, aoTex[2] = {}, depFbo = 0, depTex = 0; bool aoOk = true, aoTried = false; GLuint rawDepth = 0; float nearDeep = 520, nearWide = 68;
-    GLuint oneFbo = 0, msFbo = 0, msCol = 0, msDep = 0, fbo = 0, tex = 0, bloomFbo[2] = {}, bloomTex[2] = {}, farFbo = 0, farTex = 0, nearFbo = 0, nearTex = 0;
+    GLuint pWallFar = 0, pCityFar = 0, pCopy = 0, midFbo = 0, midTex = 0; /* distant blocks; the finished picture before it is enlarged */ GLuint oneFbo = 0, msFbo = 0, msCol = 0, msDep = 0, fbo = 0, tex = 0, bloomFbo[2] = {}, bloomTex[2] = {}, farFbo = 0, farTex = 0, nearFbo = 0, nearTex = 0;
     GLuint cityVao = 0, cityVbo = 0, cityIbo = 0, bodyVao[BODY_COUNT][3] = {}, grain = 0, surf = 0, nrm = 0, fxVao = 0, fxVbo = 0, uiVao = 0, uiVbo = 0, instVao = 0, instVbo = 0, emptyVao = 0; int bodyN[BODY_COUNT][3] = {}, carN = 0;
     GLuint pCity = 0, pCityD = 0, pBody = 0, pBodyD = 0, pCar = 0, pCarD = 0, pWater = 0, pSky = 0, pFx = 0, pUi = 0, pPost = 0, pDown = 0, pBlur = 0, noise = 0, fontTex = 0;
     V3 focus; M4 farVp, nearVp; int farTime = -1;
-    void drawCity(const M4& vp, int part); GLuint pWall = 0; void drawBodies(GLuint p, bool depth, bool main = false); void drawCars(GLuint p, bool depth); int carAt[2] = {}, carCount[2] = {}, carNear = 0; void common(GLuint p); void upload(GLuint vbo, const void* d, size_t n);
+    void drawCity(const M4& vp, int part, int far = 0); GLuint pWall = 0; void drawBodies(GLuint p, bool depth, bool main = false); void drawCars(GLuint p, bool depth); int carAt[2] = {}, carCount[2] = {}, carNear = 0; void common(GLuint p); void upload(GLuint vbo, const void* d, size_t n);
 };
 extern Renderer gfx;
