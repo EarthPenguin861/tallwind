@@ -5,7 +5,7 @@ from qwen_tts import Qwen3TTSModel
 from faster_whisper import WhisperModel
 from check import heard, trim
 here = pathlib.Path(__file__).parent; out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); shard, shards = int(sys.argv[2]), int(sys.argv[3]); torch.set_num_threads(4)
-lines = json.loads((here / "lines.json").read_text()); order = sorted(lines, key=lambda i: (lines[i]["part"], lines[i]["mood"], len(lines[i]["say"]))); B = 6
+lines = json.loads((here / "lines.json").read_text()); todo = here / "todo.json"; lines = {i: lines[i] for i in json.loads(todo.read_text())} if todo.exists() else lines; order = sorted(lines, key=lambda i: (lines[i]["part"], lines[i]["mood"], len(lines[i]["say"]))); B = 6
 batches = []; cur = []
 for i in order:
     k = (lines[i]["part"], lines[i]["mood"])

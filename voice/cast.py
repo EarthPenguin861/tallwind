@@ -35,6 +35,9 @@ CAST = {
     "guilt": ("Ashamed, choosing her words with difficulty.", "I signed what they put in front of me. I told myself it was an opportunity. One does tell oneself things.")}),
  "ilse": ("A 34-year-old woman, a crane driver, with a strong, husky voice and a light Scottish accent. Tough, direct and funny. Natural film acting, close microphone.", {
     "tough": ("Shaken but stubborn, covering it with a joke.", "I've been up this thing for twelve years, and I've never once been scared of it. So you can tell them I had something in my eye.")}),
+ "tess": ("A 21-year-old woman, an engineering student, with a clear, slightly low, quick voice and a light Welsh accent. Honest, awkward and warm. Natural film acting, close microphone.", {
+    "plain": ("Quiet and unsure at a sad event, talking to a stranger.", "Sorry, I don't really know anybody here. I only came because he used to save me a seat, and I never said thank you."),
+    "shout": ("Shouting across a crowded hall, amazed, close to tears.", "Wait! Stop! Everybody, come here, quickly! It's really him! He's standing right there, I promise you!")}),
  "nia": ("An 18-year-old woman with a light, cheerful, ordinary voice and a northern English accent. Natural acting, as if on the phone.", {
     "phone": ("Casual on the phone to her brother, a bit distracted.", "Hiya, it's only me. I'm just making some tea. Give us a ring when you get this, yeah? Don't forget, all right?")}),
  "sentry": ("A 35-year-old man, a security guard speaking through a helmet radio. Flat, clipped, military and emotionless. Close microphone.", {

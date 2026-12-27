@@ -6,7 +6,7 @@ jobs:
     if: inputs.stage == 'audition'
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    strategy: { fail-fast: false, max-parallel: 8, matrix: { parts: [alex, priya dez, sam junie park, voss weaver, gadfly glitch, hale ilse nia, sentry sentry2 man, woman gran] } }
+    strategy: { fail-fast: false, max-parallel: 8, matrix: { parts: "${{ fromJSON(inputs.only != '' && format('[\"{0}\"]', inputs.only) || '[\"alex\",\"priya dez\",\"sam junie park\",\"voss weaver\",\"gadfly glitch\",\"hale ilse nia tess\",\"sentry sentry2 man\",\"woman gran\"]') }}" } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
