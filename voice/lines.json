@@ -545,12 +545,117 @@
 "text": "It's my memorial. I should get cake.",
 "say": "It's my memorial. I should get cake."
 },
-"2e5421b1": {
+"8a45859b": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "You can't go in a helmet. There's a black suit behind your door.",
+"say": "You can't go in a helmet. There's a black suit behind your door."
+},
+"9fd8345c": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "That's my interview suit.",
+"say": "That's my interview suit."
+},
+"185a45fe": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "It's had one interview. It'll be fine.",
+"say": "It's had one interview. It'll be fine."
+},
+"f235dbba": {
+"who": "Tess",
+"part": "tess",
+"mood": "plain",
+"text": "Sorry, are you family? Only you look exactly like him.",
+"say": "Sorry, are you family? Only you look exactly like him."
+},
+"1471325d": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Like who?",
+"say": "Like who?"
+},
+"a3766313": {
+"who": "Tess",
+"part": "tess",
+"mood": "plain",
+"text": "Alex. I sat behind him for two years. He's still got my calculator.",
+"say": "Alex. I sat behind him for two years. He's still got my calculator."
+},
+"a658b51d": {
+"who": "Tess",
+"part": "tess",
+"mood": "plain",
+"text": "His cousin. Right. He never said he had one.",
+"say": "His cousin. Right. He never said he had one."
+},
+"707440ae": {
+"who": "Alex",
+"part": "alex",
+"mood": "soft",
+"text": "He was very private.",
+"say": "He was very private."
+},
+"2536d068": {
+"who": "Tess",
+"part": "tess",
+"mood": "plain",
+"text": "He once told me about his feet for an hour. Tell your family I'm sorry.",
+"say": "He once told me about his feet for an hour. Tell your family I'm sorry."
+},
+"9b747e56": {
+"who": "Tess",
+"part": "tess",
+"mood": "plain",
+"text": "You're alive. You're alive, and you came to this?",
+"say": "You're alive. You're alive, and you came to this?"
+},
+"3000037f": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "I heard there was cake. Tess, you can't tell anybody.",
+"say": "I heard there was cake. Tess, you can't tell anybody."
+},
+"ba20eb9b": {
+"who": "Tess",
+"part": "tess",
+"mood": "plain",
+"text": "I won't. I'm going to go outside and scream for a minute, and then I won't.",
+"say": "I won't. I'm going to go outside and scream for a minute, and then I won't."
+},
+"b8fdc937": {
+"who": "Tess",
+"part": "tess",
+"mood": "shout",
+"text": "It's Alex! Everybody, it's Alex!",
+"say": "It's Alex! Everybody, it's Alex!"
+},
+"b4eb1527": {
+"who": "Alex",
+"part": "alex",
+"mood": "soft",
+"text": "No. No, no. Tess, please.",
+"say": "No. No, no. Tess, please."
+},
+"c2453176": {
+"who": "Tess",
+"part": "tess",
+"mood": "shout",
+"text": "I have to tell the others!",
+"say": "I have to tell the others!"
+},
+"6f7d8c82": {
 "who": "Professor Hale",
 "part": "hale",
 "mood": "guilt",
-"text": "This hall is closed for a private... oh. Oh, no.",
-"say": "This hall is closed for a private,  oh. Oh, no."
+"text": "I'm so sorry, the speeches are outside, I only came in for my... oh. Oh, no.",
+"say": "I'm so sorry, the speeches are outside, I only came in for my,  oh. Oh, no."
 },
 "8db3f06d": {
 "who": "Alex",
@@ -587,6 +692,97 @@
 "text": "I handed in my last essay late. You wrote 'care more' on it.",
 "say": "I handed in my last essay late. You wrote 'care more' on it."
 },
+"083eb487": {
+"who": "Professor Hale",
+"part": "hale",
+"mood": "guilt",
+"text": "All forty of them. With my name at the bottom of every page.",
+"say": "All forty of them. With my name at the bottom of every page."
+},
+"b7008245": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "People should get to read it.",
+"say": "People should get to read it."
+},
+"6556de33": {
+"who": "Professor Hale",
+"part": "hale",
+"mood": "guilt",
+"text": "Yes. They should. I shall stay here until somebody comes.",
+"say": "Yes. They should. I shall stay here until somebody comes."
+},
+"d908675a": {
+"who": "Professor Hale",
+"part": "hale",
+"mood": "guilt",
+"text": "You would trust me with that?",
+"say": "You would trust me with that?"
+},
+"da384ee6": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "No. I'm asking you anyway.",
+"say": "No. I'm asking you anyway."
+},
+"516f48a7": {
+"who": "Professor Hale",
+"part": "hale",
+"mood": "guilt",
+"text": "Then I shall have to be worth asking. Take the blue card.",
+"say": "Then I shall have to be worth asking. Take the blue card."
+},
+"a1f7b2a0": {
+"who": "Professor Hale",
+"part": "hale",
+"mood": "guilt",
+"text": "You needn't say it. I can see you haven't the words.",
+"say": "You needn't say it. I can see you haven't the words."
+},
+"17937143": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "I had loads on the way here.",
+"say": "I had loads on the way here."
+},
+"e7ec2dda": {
+"who": "Professor Hale",
+"part": "hale",
+"mood": "guilt",
+"text": "Then I'll ring them myself. I ought to have done it three years ago.",
+"say": "Then I'll ring them myself. I ought to have done it three years ago."
+},
+"81678315": {
+"who": "Tess",
+"part": "tess",
+"mood": "plain",
+"text": "You came back for us. You were wearing a bin on your head, but you came back.",
+"say": "You came back for us. You were wearing a bin on your head, but you came back."
+},
+"6e3f6036": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "It's a helmet.",
+"say": "It's a helmet."
+},
+"4b976174": {
+"who": "Alex",
+"part": "alex",
+"mood": "soft",
+"text": "They put her in a van, Priya. She only came to say something nice.",
+"say": "They put her in a van, Priya. She only came to say something nice."
+},
+"07a2b7fc": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "Then that's one more person we're going to get back.",
+"say": "Then that's one more person we're going to get back."
+},
 "c575b169": {
 "who": "Priya",
 "part": "priya",
@@ -614,6 +810,20 @@
 "mood": "dry",
 "text": "It doesn't. Do it anyway.",
 "say": "It doesn't. Do it anyway."
+},
+"9fbd7d7c": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "Hale rang the police and gave them her own name. Nobody made her.",
+"say": "Hale rang the police and gave them her own name. Nobody made her."
+},
+"9ce73eb5": {
+"who": "Alex",
+"part": "alex",
+"mood": "soft",
+"text": "I just stood there.",
+"say": "I just stood there."
 },
 "9a6b2311": {
 "who": "Priya",
@@ -754,6 +964,20 @@
 "mood": "hurt",
 "text": "I kept you a chair. It was empty the whole night.",
 "say": "I kept you a chair. It was empty the whole night."
+},
+"e6bb6a40": {
+"who": "Dez",
+"part": "dez",
+"mood": "up",
+"text": "You didn't come to the front, and you didn't go. You stood in the door.",
+"say": "You didn't come to the front, and you didn't go. You stood in the door."
+},
+"5ea76de4": {
+"who": "Alex",
+"part": "alex",
+"mood": "soft",
+"text": "I couldn't pick. And then it was over, and I'd missed both.",
+"say": "I couldn't pick. And then it was over, and I'd missed both."
 },
 "f7da66af": {
 "who": "Glitch",
@@ -1259,6 +1483,27 @@
 "text": "She's safe.",
 "say": "She's safe."
 },
+"42ccaad7": {
+"who": "Tess",
+"part": "tess",
+"mood": "plain",
+"text": "It's you. They took me off the college steps, and I told everyone you'd come.",
+"say": "It's you. They took me off the college steps, and I told everyone you'd come."
+},
+"b4cbffbd": {
+"who": "Alex",
+"part": "alex",
+"mood": "soft",
+"text": "I should have been quicker.",
+"say": "I should have been quicker."
+},
+"805aa6b6": {
+"who": "Tess",
+"part": "tess",
+"mood": "plain",
+"text": "Get us out and we're even. You still owe me a calculator.",
+"say": "Get us out and we're even. You still owe me a calculator."
+},
 "cedbd553": {
 "who": "Mr Park",
 "part": "park",
@@ -1357,6 +1602,27 @@
 "text": "Good. There's a man with a cough who isn't.",
 "say": "Good. There's a man with a cough who isn't."
 },
+"f558af63": {
+"who": "Dez",
+"part": "dez",
+"mood": "up",
+"text": "My aunt says you couldn't say who. She says she wouldn't want anybody to be good at it.",
+"say": "My aunt says you couldn't say who. She says she wouldn't want anybody to be good at it."
+},
+"1ae16243": {
+"who": "Alex",
+"part": "alex",
+"mood": "soft",
+"text": "I wasn't good at it.",
+"say": "I wasn't good at it."
+},
+"2a2b591b": {
+"who": "Tess",
+"part": "tess",
+"mood": "plain",
+"text": "It's Tess. The whole engineering year sat down in front of that tram for you. We're very tired. You're welcome.",
+"say": "It's Tess. The whole engineering year sat down in front of that tram for you. We're very tired. You're welcome."
+},
 "37333ed9": {
 "who": "The Weaver",
 "part": "weaver",
@@ -1448,6 +1714,20 @@
 "text": "It looked thirsty.",
 "say": "It looked thirsty."
 },
+"ffdd7487": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "So you broke in, stood there, and left?",
+"say": "So you broke in, stood there, and left?"
+},
+"ace1cc3b": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "I turned the light off. Bills are murder.",
+"say": "I turned the light off. Bills are murder."
+},
 "1223e969": {
 "who": "Priya",
 "part": "priya",
@@ -1497,6 +1777,13 @@
 "text": "Or you're lying. I have to be sure.",
 "say": "Or you're lying. I have to be sure."
 },
+"cbe733a3": {
+"who": "Gadfly",
+"part": "gadfly",
+"mood": "flat",
+"text": "You were in my home, and you didn't touch a thing. That's worse, somehow.",
+"say": "You were in my home, and you didn't touch a thing. That's worse, somehow."
+},
 "6a98bbc8": {
 "who": "Gadfly",
 "part": "gadfly",
@@ -1545,6 +1832,13 @@
 "mood": "hurt",
 "text": "Because you could have smashed the lot, and you watered my plant.",
 "say": "Because you could have smashed the lot, and you watered my plant."
+},
+"591a8484": {
+"who": "Gadfly",
+"part": "gadfly",
+"mood": "flat",
+"text": "Because my sister lived on Canal Street, and nobody's ever asked me that.",
+"say": "Because my sister lived on Canal Street, and nobody's ever asked me that."
 },
 "9814c714": {
 "who": "Gadfly",
@@ -1776,6 +2070,13 @@
 "mood": "up",
 "text": "You left my show for a stranger's kids. I'd have done the same. Don't tell anyone.",
 "say": "You left my show for a stranger's kids. I'd have done the same. Don't tell anyone."
+},
+"a5ea24b0": {
+"who": "Dez",
+"part": "dez",
+"mood": "up",
+"text": "You froze that night. People do. Don't freeze tonight.",
+"say": "You froze that night. People do. Don't freeze tonight."
 },
 "d6713b0d": {
 "who": "Alex",
@@ -2078,6 +2379,20 @@
 "text": "Nia's out. She wants to know who watered the plant.",
 "say": "Nia's out. She wants to know who watered the plant."
 },
+"a2b66fc5": {
+"who": "Tess",
+"part": "tess",
+"mood": "plain",
+"text": "Cousin. You actually said cousin. I want my calculator back.",
+"say": "Cousin. You actually said cousin. I want my calculator back."
+},
+"f142a214": {
+"who": "Tess",
+"part": "tess",
+"mood": "plain",
+"text": "I'm home. We're all home. Bring the calculator on Monday.",
+"say": "I'm home. We're all home. Bring the calculator on Monday."
+},
 "8fbeb7a5": {
 "who": "Professor Hale",
 "part": "hale",
@@ -2098,6 +2413,580 @@
 "mood": "soft",
 "text": "On my way. Actually on my way.",
 "say": "On my way. Actually on my way."
+},
+"b69da273": {
+"who": "Dez",
+"part": "dez",
+"mood": "up",
+"text": "The noodle bar feeds twelve old people every night. Tonight the rider got stopped by Sentries.",
+"say": "The noodle bar feeds twelve old people every night. Tonight the rider got stopped by Sentries."
+},
+"ec8ebc06": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Is the rider all right?",
+"say": "Is the rider all right?"
+},
+"4d21db7a": {
+"who": "Dez",
+"part": "dez",
+"mood": "up",
+"text": "They're fine. They're furious. The noodles are still on the roof.",
+"say": "They're fine. They're furious. The noodles are still on the roof."
+},
+"bc645f01": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Then it's a rescue.",
+"say": "Then it's a rescue."
+},
+"8deb12b3": {
+"who": "Dez",
+"part": "dez",
+"mood": "up",
+"text": "All twelve. One of them says you're too thin.",
+"say": "All twelve. One of them says you're too thin."
+},
+"293513b0": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "They always say that.",
+"say": "They always say that."
+},
+"c47cee95": {
+"who": "Dez",
+"part": "dez",
+"mood": "up",
+"text": "She also says you knocked. Nobody from Apex ever knocks.",
+"say": "She also says you knocked. Nobody from Apex ever knocks."
+},
+"10c6f5b4": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "There's a noise on my radio. Three notes, over and over. It gets louder near the black filament.",
+"say": "There's a noise on my radio. Three notes, over and over. It gets louder near the black filament."
+},
+"8d1bb355": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Maybe it likes music.",
+"say": "Maybe it likes music."
+},
+"61a04cd0": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "Maybe it's counting people. Go and see where it comes from.",
+"say": "Maybe it's counting people. Go and see where it comes from."
+},
+"b19cb776": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Found it. It's a box with an ear on it.",
+"say": "Found it. It's a box with an ear on it."
+},
+"60df5920": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "An ear?",
+"say": "An ear?"
+},
+"aad853ad": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "A dish. It's pointing at a school.",
+"say": "A dish. It's pointing at a school."
+},
+"d216ed67": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "It wasn't counting them. It was learning who walks home with who.",
+"say": "It wasn't counting them. It was learning who walks home with who."
+},
+"7cb7bd08": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Why would anybody want that?",
+"say": "Why would anybody want that?"
+},
+"1f65d551": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "So they know who'd come looking.",
+"say": "So they know who'd come looking."
+},
+"1fc4ec40": {
+"who": "Junie",
+"part": "junie",
+"mood": "plain",
+"text": "I left my pencils at school. There are twelve, and I've only got the green one.",
+"say": "I left my pencils at school. There are twelve, and I've only got the green one."
+},
+"7d7a2c06": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Is this an emergency?",
+"say": "Is this an emergency?"
+},
+"0479a673": {
+"who": "Junie",
+"part": "junie",
+"mood": "plain",
+"text": "I'm drawing Dad. He isn't green.",
+"say": "I'm drawing Dad. He isn't green."
+},
+"2ec632e0": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "That's an emergency.",
+"say": "That's an emergency."
+},
+"34cec3e2": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "There are Sentries at a primary school. What are they guarding, the sandpit?",
+"say": "There are Sentries at a primary school. What are they guarding, the sandpit?"
+},
+"ca47b813": {
+"who": "Junie",
+"part": "junie",
+"mood": "plain",
+"text": "There are only eleven here.",
+"say": "There are only eleven here."
+},
+"a79a2112": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "And the green one makes twelve.",
+"say": "And the green one makes twelve."
+},
+"147ce92b": {
+"who": "Junie",
+"part": "junie",
+"mood": "plain",
+"text": "...You counted them.",
+"say": "You counted them."
+},
+"3e26c12c": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Twice. I dropped the box.",
+"say": "Twice. I dropped the box."
+},
+"ae520f00": {
+"who": "Dez",
+"part": "dez",
+"mood": "up",
+"text": "Somebody took my amp. My own amp, man. It was my grandad's.",
+"say": "Somebody took my amp. My own amp, man. It was my grandad's."
+},
+"273738d9": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Who steals an amp?",
+"say": "Who steals an amp?"
+},
+"efdc3c17": {
+"who": "Dez",
+"part": "dez",
+"mood": "up",
+"text": "People in grey coats who don't like that we pulled their speakers down.",
+"say": "People in grey coats who don't like that we pulled their speakers down."
+},
+"0bb63233": {
+"who": "Dez",
+"part": "dez",
+"mood": "up",
+"text": "It's got a dent in it.",
+"say": "It's got a dent in it."
+},
+"b0c3a58c": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "That's from a Sentry. Technically it's a Sentry-shaped dent.",
+"say": "That's from a Sentry. Technically it's a Sentry-shaped dent."
+},
+"fcbd221f": {
+"who": "Dez",
+"part": "dez",
+"mood": "up",
+"text": "I'm never getting it fixed. Come in. You can stay for one song.",
+"say": "I'm never getting it fixed. Come in. You can stay for one song."
+},
+"5c9f4082": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "I can stay for two.",
+"say": "I can stay for two."
+},
+"10f09377": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "What are you doing with Sam's notebook?",
+"say": "What are you doing with Sam's notebook?"
+},
+"6d04b46a": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "He walked the same round every night for nine years. Seven stops. He wrote down if a light was out.",
+"say": "He walked the same round every night for nine years. Seven stops. He wrote down if a light was out."
+},
+"cd193136": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "And?",
+"say": "And?"
+},
+"ae53eca0": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "And nobody's walked it since.",
+"say": "And nobody's walked it since."
+},
+"2ffd9e65": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Stop four. 'Says good evening to the lady with the dog.' ...Good evening, lady with the dog.",
+"say": "Stop four. 'Says good evening to the lady with the dog.', Good evening, lady with the dog."
+},
+"06256334": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "She waved. She thinks I'm mad, but she waved.",
+"say": "She waved. She thinks I'm mad, but she waved."
+},
+"f8ace3b1": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "Well? Any lights out?",
+"say": "Well? Any lights out?"
+},
+"59d98bae": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "One. I wrote it down.",
+"say": "One. I wrote it down."
+},
+"4d0cbf66": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "Are you going to do it again tomorrow?",
+"say": "Are you going to do it again tomorrow?"
+},
+"1ecb5e54": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Somebody should.",
+"say": "Somebody should."
+},
+"9a0259f7": {
+"who": "Ilse",
+"part": "ilse",
+"mood": "tough",
+"text": "Crane Three again. Drones keep coming up and putting out our lamps. We can't work blind.",
+"say": "Crane Three again. Drones keep coming up and putting out our lamps. We can't work blind."
+},
+"22a5c64a": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "How many drones?",
+"say": "How many drones?"
+},
+"5a10278b": {
+"who": "Ilse",
+"part": "ilse",
+"mood": "tough",
+"text": "We stopped counting and started throwing sandwiches.",
+"say": "We stopped counting and started throwing sandwiches."
+},
+"42c98268": {
+"who": "Ilse",
+"part": "ilse",
+"mood": "tough",
+"text": "Eleven lamps, all lit. You can see right across to the Old Light.",
+"say": "Eleven lamps, all lit. You can see right across to the Old Light."
+},
+"cd45dd96": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "It's nice up here. Is it always this windy?",
+"say": "It's nice up here. Is it always this windy?"
+},
+"22c44cc4": {
+"who": "Ilse",
+"part": "ilse",
+"mood": "tough",
+"text": "This isn't wind. This is Tuesday.",
+"say": "This isn't wind. This is Tuesday."
+},
+"19dd8045": {
+"who": "Glitch",
+"part": "glitch",
+"mood": "glee",
+"text": "So, funny thing. I left some drones running. They still think it's last month.",
+"say": "So, funny thing. I left some drones running. They still think it's last month."
+},
+"25da4905": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "What did you tell them to do last month?",
+"say": "What did you tell them to do last month?"
+},
+"21378383": {
+"who": "Glitch",
+"part": "glitch",
+"mood": "glee",
+"text": "...Chase you.",
+"say": "Chase you."
+},
+"fc52b0a9": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Of course you did.",
+"say": "Of course you did."
+},
+"0f546713": {
+"who": "Glitch",
+"part": "glitch",
+"mood": "glee",
+"text": "One more. It's the first one I ever made. Please don't break it.",
+"say": "One more. It's the first one I ever made. Please don't break it."
+},
+"5ef11c9a": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "It's shooting at me.",
+"say": "It's shooting at me."
+},
+"4c3f8590": {
+"who": "Glitch",
+"part": "glitch",
+"mood": "glee",
+"text": "It's nervous!",
+"say": "It's nervous!"
+},
+"a9289530": {
+"who": "Glitch",
+"part": "glitch",
+"mood": "glee",
+"text": "Hello, you. Did the mean man chase you?",
+"say": "Hello, you. Did the mean man chase you?"
+},
+"15916ab8": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "I'm standing right here.",
+"say": "I'm standing right here."
+},
+"518df151": {
+"who": "Glitch",
+"part": "glitch",
+"mood": "glee",
+"text": "I've switched its guns off. It does the washing up now. Badly.",
+"say": "I've switched its guns off. It does the washing up now. Badly."
+},
+"b82a8cd7": {
+"who": "Tess",
+"part": "tess",
+"mood": "plain",
+"text": "Two years you've had it. I've got an exam at noon.",
+"say": "Two years you've had it. I've got an exam at noon."
+},
+"694b6669": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "It's in my locker. My locker's in evidence.",
+"say": "It's in my locker. My locker's in evidence."
+},
+"412ef65e": {
+"who": "Tess",
+"part": "tess",
+"mood": "plain",
+"text": "Whose evidence?",
+"say": "Whose evidence?"
+},
+"02ec3cd4": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Apex took it all to a van. I'll find the van.",
+"say": "Apex took it all to a van. I'll find the van."
+},
+"631368b6": {
+"who": "Tess",
+"part": "tess",
+"mood": "plain",
+"text": "You put a sticker on it.",
+"say": "You put a sticker on it."
+},
+"d7d0516b": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "It's a moth. It was a phase.",
+"say": "It's a moth. It was a phase."
+},
+"daced05f": {
+"who": "Tess",
+"part": "tess",
+"mood": "plain",
+"text": "It's still a phase, Alex. Wish me luck.",
+"say": "It's still a phase, Alex. Wish me luck."
+},
+"a911849d": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "You don't need it. You've got a calculator.",
+"say": "You don't need it. You've got a calculator."
+},
+"5106f585": {
+"who": "Gadfly",
+"part": "gadfly",
+"mood": "flat",
+"text": "I handed in my notice. They sent six people to refuse it.",
+"say": "I handed in my notice. They sent six people to refuse it."
+},
+"93f12ba5": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Do you want help?",
+"say": "Do you want help?"
+},
+"fa962247": {
+"who": "Gadfly",
+"part": "gadfly",
+"mood": "flat",
+"text": "No.",
+"say": "No."
+},
+"6add2507": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "Do you want company?",
+"say": "Do you want company?"
+},
+"471d7d7a": {
+"who": "Gadfly",
+"part": "gadfly",
+"mood": "flat",
+"text": "...Take the ones on the left.",
+"say": "Take the ones on the left."
+},
+"dd922ea2": {
+"who": "Gadfly",
+"part": "gadfly",
+"mood": "flat",
+"text": "You talk the whole time. The entire fight.",
+"say": "You talk the whole time. The entire fight."
+},
+"3f4645b2": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "It's how I breathe.",
+"say": "It's how I breathe."
+},
+"df37eee7": {
+"who": "Gadfly",
+"part": "gadfly",
+"mood": "flat",
+"text": "Nia would like you. That isn't a compliment. She likes everyone.",
+"say": "Nia would like you. That isn't a compliment. She likes everyone."
+},
+"93a3b36f": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "The Loom's gone. The Sentries aren't. Some of them never got told to stop.",
+"say": "The Loom's gone. The Sentries aren't. Some of them never got told to stop."
+},
+"2422d306": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "So who tells them?",
+"say": "So who tells them?"
+},
+"5c5fc12e": {
+"who": "Priya",
+"part": "priya",
+"mood": "calm",
+"text": "You've got a lecture at two. You could be there on time, for once.",
+"say": "You've got a lecture at two. You could be there on time, for once."
+},
+"f16a53aa": {
+"who": "Professor Hale",
+"part": "hale",
+"mood": "guilt",
+"text": "Mr Moreno. You're four minutes early.",
+"say": "Mister Moreno. You're four minutes early."
+},
+"41524227": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "I took the short way.",
+"say": "I took the short way."
+},
+"9ee780e8": {
+"who": "Professor Hale",
+"part": "hale",
+"mood": "guilt",
+"text": "There's thread on your sleeve.",
+"say": "There's thread on your sleeve."
+},
+"bb50cc02": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "It's a new jumper.",
+"say": "It's a new jumper."
+},
+"bdcfbe49": {
+"who": "Professor Hale",
+"part": "hale",
+"mood": "guilt",
+"text": "Sit down, Alex. It's good to have you back.",
+"say": "Sit down, Alex. It's good to have you back."
 },
 "d23eb744": {
 "who": "Gadfly",
@@ -2155,6 +3044,27 @@
 "text": "Alex? Is that you on the roof opposite? Get to the amber light and call me.",
 "say": "Alex? Is that you on the roof opposite? Get to the amber light and call me."
 },
+"4dbaa0a2": {
+"who": "Sentry",
+"part": "sentry",
+"mood": "flat",
+"text": "Load all of them. They've seen his face.",
+"say": "Load all of them. They've seen his face."
+},
+"15e3cb38": {
+"who": "Sentry",
+"part": "sentry",
+"mood": "flat",
+"text": "Take the girl. She knows him.",
+"say": "Take the girl. She knows him."
+},
+"9a8f387c": {
+"who": "Alex",
+"part": "alex",
+"mood": "shout",
+"text": "No. No! Bring them back!",
+"say": "No. No! Bring them back!"
+},
 "cc2cbb5d": {
 "who": "Gadfly",
 "part": "gadfly",
@@ -2203,6 +3113,13 @@
 "mood": "dry",
 "text": "Antennae. What are you picking up?",
 "say": "Antennae. What are you picking up?"
+},
+"16eb793a": {
+"who": "Alex",
+"part": "alex",
+"mood": "dry",
+"text": "It still fits. That's the saddest thing about it.",
+"say": "It still fits. That's the saddest thing about it."
 },
 "3a485865": {
 "who": "Alex",
