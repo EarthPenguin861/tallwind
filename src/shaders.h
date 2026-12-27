@@ -26,8 +26,9 @@ vec2 o=vec2(.055,.032)/uPen.y;
 #else
  if(m<.36){ // how far away is whatever blocks the sun? The further, the softer the edge.
   float s=0.,c=0.;vec2 g=vec2(.21,.13)/uPen.y;for(int i=0;i<4;i++){float z=texture(uNearD,q.xy+(i<2?g:vec2(-g.y,g.x))*(float(i&1)*2.-1.)).r;if(z<q.z-.0012){s+=z;c+=1.;}}
-  float w=(c>0.?clamp((q.z-s/c)*uPen.x*.034,.030,.34):.05)/uPen.y,b=.0009+w*uPen.y*.0011;k=texture(uNearT,vec3(q.xy,q.z-b))*.16;
-  for(int i=0;i<7;i++){float a=float(i)*.8976+.4;k+=texture(uNearT,vec3(q.xy+vec2(cos(a),sin(a))*w*(i%2==0?1.:.55),q.z-b))*.12;}}
+  if(c<.5)k=1.;else if(c>3.5&&texture(uNearT,vec3(q.xy,q.z-.0016))<.01)k=0.;else{
+  float w=clamp((q.z-s/c)*uPen.x*.034,.030,.34)/uPen.y,b=.0009+w*uPen.y*.0011;k=texture(uNearT,vec3(q.xy,q.z-b))*.16;
+  for(int i=0;i<7;i++){float a=float(i)*.8976+.4;k+=texture(uNearT,vec3(q.xy+vec2(cos(a),sin(a))*w*(i%2==0?1.:.55),q.z-b))*.12;}}}
  else k=(texture(uNearT,vec3(q.xy+o,q.z-.0009))+texture(uNearT,vec3(q.xy-o,q.z-.0009)))*.5;
 #endif
  f=mix(k,f,smoothstep(.42,.5,m));}
@@ -48,7 +49,7 @@ vec3 mottle3(vec3 c,vec3 p,float k){
  return c;
 #endif
  vec3 q=vec3(dot(p,vec3(.80,.36,.48)),dot(p,vec3(-.60,.48,.64)),dot(p,vec3(0.,-.80,.60)));
- vec4 a=texture(uGrain,q*.293),b=texture(uGrain,q.zxy*.107+.41);float g=texture(uGrain,q.yzx*2.13).b*.55+texture(uGrain,q*7.7).b*.45-.5;return mottle(c,vec2(a.b*.5+b.b*.5,b.b-a.b*.5+.25)-.5,g,k);}
+ vec4 a=texture(uGrain,q*.187);float g=texture(uGrain,q.yzx*2.9).b-.5;return mottle(c,vec2(a.b,a.a*.5+.25)-.5,g,k);}
 // A tiling texture without the repeat: two copies, each moved by whole bricks or slabs so the joints still meet, fading into each other.
 vec4 twin(vec2 u,float k,float n,out float w){n*=9.;float e=floor(n*.5+.5)*2.,o=floor(n*.5)*2.+1.;w=smoothstep(.30,.70,abs(n-e));
  return vec4(u+floor(fract(e*vec2(.3819,.6180)+.1)*k)/k,u+floor(fract(o*vec2(.7548,.5698)+.3)*k)/k);}
@@ -242,8 +243,13 @@ void main(){ivec2 at=ivec2(gl_FragCoord.xy)*2,size=textureSize(uD,0);float d=tex
 )";
 static const char* AOB_F = "in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uPx,uS;void main(){vec2 u=vUv*uS,lim=uS-uPx;float g=texture(uT,u).g,s=0.,w=0.;for(int i=0;i<4;i++){vec2 t=texture(uT,min(u+uPx*(vec2(i&1,i>>1)*2.-1.5),lim)).rg;float k=1./(.02+abs(t.g-g));s+=t.r*k;w+=k;}o=vec4(s/w,g,0.,1.);}";
 static const char* POST_F = R"(
-in vec2 vUv;out vec4 o;uniform sampler2D uT,uB,uA;uniform float uAo;uniform float uBlur,uDim,uSat;uniform vec2 uS;uniform vec4 uFlash;
-void main(){vec2 p=vUv-.5;float r=dot(p,p);vec2 lim=uS-vec2(.0012,.002);vec3 c=texture(uT,min(vUv*uS,lim)).rgb;
+in vec2 vUv;out vec4 o;uniform sampler2D uT,uB,uA;uniform float uAo;uniform float uBlur,uDim,uSat;uniform vec2 uS,uFx;uniform vec4 uFlash;
+// Smooths stair-steps: find the direction of the edge from the corners' brightness, then blend along it.
+vec3 smoothed(vec2 u,vec2 lim,vec3 m){const vec3 L=vec3(.3,.59,.11);float a=dot(texture(uT,min(u+uFx*vec2(-.5,-.5),lim)).rgb,L),b=dot(texture(uT,min(u+uFx*vec2(.5,-.5),lim)).rgb,L),c=dot(texture(uT,min(u+uFx*vec2(-.5,.5),lim)).rgb,L),d=dot(texture(uT,min(u+uFx*vec2(.5,.5),lim)).rgb,L),e=dot(m,L);
+ float lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));if(hi-lo<max(.03,hi*.10))return m;
+ vec2 g=vec2(c+d-a-b,a+c-b-d);g=vec2(g.x,-g.y);g*=1./(min(abs(g.x),abs(g.y))+max((a+b+c+d)*.03,.008));g=clamp(vec2(g.x,-g.y),-6.,6.)*uFx;
+ vec3 p=.5*(texture(uT,min(u-g*.167,lim)).rgb+texture(uT,min(u+g*.167,lim)).rgb),q=p*.5+.25*(texture(uT,min(u-g*.5,lim)).rgb+texture(uT,min(u+g*.5,lim)).rgb);float k=dot(q,L);return k<lo||k>hi?p:q;}
+void main(){vec2 p=vUv-.5;float r=dot(p,p);vec2 lim=uS-vec2(.0012,.002);vec3 c=texture(uT,min(vUv*uS,lim)).rgb;if(uFx.x>0.)c=smoothed(vUv*uS,lim,c);
  if(uBlur>.01){vec2 s=p*uBlur*r*r*.085;for(int i=1;i<4;i++)c+=texture(uT,min((vUv-s*float(i))*uS,lim)).rgb;c*=.25;}
  {float a=texture(uA,min(vUv*uS,lim)).r,b=dot(c,vec3(.3,.59,.11));a=mix(1.,a,uAo*(1.-.65*smoothstep(.45,.95,b)));c*=vec3(a,mix(a,1.,.03),mix(a,1.,.07));}
  c+=texture(uB,min(vUv*uS,uS-vec2(.004,.007))).rgb*.24;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,uSat);c=mix(c,c*c*(3.-2.*c),.14);c*=1.-r*.30;
