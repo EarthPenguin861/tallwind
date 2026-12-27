@@ -54,7 +54,7 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_WIDTH, &_w); glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_HEIGHT, &_h);
     buildWorld();
     if (!gfx.init(_w, _h, 1280.f / _w)) NSLog(@"Tallwind: framebuffer incomplete");
-    gfx.target = _fb; gfx.res = .85f; game.init(); _ready = _active = YES;
+    gfx.target = _fb; gfx.res = .57f; game.init(); _ready = _active = YES;
     NSLog(@"Tallwind: %dx%d, %s", _w, _h, glGetString(GL_RENDERER));
     if (gTest) { if (gAway) [self watchForPeople]; [self selfTest]; } else { leaveNote(NO); [self startAudio]; }
     _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick:)]; _link.preferredFramesPerSecond = 60;

@@ -80,7 +80,7 @@ static int story(const Say& say, int from, int to) { // every chapter in order, 
 }
 static bool jumpTo(StageKind k, int nth = 0) { // straight to the nth step of a kind, as the chapters have it
     for (size_t c = 0; c < CHAPTERS.size(); c++) for (size_t i = 0; i < CHAPTERS[c].stages.size(); i++) if (CHAPTERS[c].stages[i].kind == k && nth-- == 0) {
-        quiet(); game.reset({}); game.story = int(c); game.cur = 0; game.timer = 0; game.leaving = false; game.p.pos = game.p.pos; game.stageAt = int(i); game.tries = 0; game.lines.clear(); game.lineT = 0; game.enterStage(); game.screen = Screen::Play; return true; }
+        if (game.inRoom >= 0) game.leaveRoom(true); quiet(); game.reset({}); game.story = int(c); game.cur = 0; game.timer = 0; game.leaving = false; game.p.pos = game.p.pos; game.stageAt = int(i); game.tries = 0; game.lines.clear(); game.lineT = 0; game.enterStage(); game.screen = Screen::Play; return true; }
     return false;
 }
 static void sets(const Say& say) { // the rules of the six special steps: what wins them, what loses them, and that losing starts the same step again
