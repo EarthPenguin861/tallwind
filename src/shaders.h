@@ -32,7 +32,11 @@ vec2 o=vec2(.055,.032)/uPen.y;
   float s=0.,c=0.;vec2 g=vec2(.21,.13)/uPen.y;for(int i=0;i<4;i++){float z=texture(uNearD,q.xy+(i<2?g:vec2(-g.y,g.x))*(float(i&1)*2.-1.)).r;if(z<q.z-.0012){s+=z;c+=1.;}}
   if(c<.5)k=1.;else if(c>3.5&&texture(uNearT,vec3(q.xy,q.z-.0016))<.01)k=0.;else{
   float w=clamp((q.z-s/c)*uPen.x*.034,.030,.34)/uPen.y,b=.0009+w*uPen.y*.0011;k=texture(uNearT,vec3(q.xy,q.z-b))*.16;
+#ifdef TAPS4
+  vec2 e1=vec2(.83,.55)*w,e2=vec2(-.34,.52)*w;k=k*1.25+.2*(texture(uNearT,vec3(q.xy+e1,q.z-b))+texture(uNearT,vec3(q.xy-e1,q.z-b))+texture(uNearT,vec3(q.xy+e2,q.z-b))+texture(uNearT,vec3(q.xy-e2,q.z-b)));}}
+#else
   for(int i=0;i<7;i++){float a=float(i)*.8976+.4;k+=texture(uNearT,vec3(q.xy+vec2(cos(a),sin(a))*w*(i%2==0?1.:.55),q.z-b))*.12;}}}
+#endif
  else k=(texture(uNearT,vec3(q.xy+o,q.z-.0009))+texture(uNearT,vec3(q.xy-o,q.z-.0009)))*.5;
 #endif
  f=mix(k,f,smoothstep(.42,.5,m));}
@@ -63,14 +67,22 @@ vec4 surf(vec2 u,float l,float n){
 #ifdef NOTWIN
  return texture(uSurf,vec3(u,l));
 #endif
- float w;vec4 q=twin(u,l==3.?4.:8.,n,w);return mix(texture(uSurf,vec3(q.xy,l)),texture(uSurf,vec3(q.zw,l)),w);}
+ float w;vec4 q=twin(u,l==3.?4.:8.,n,w);
+#ifdef PICK
+ if(w<.004)return texture(uSurf,vec3(q.xy,l));if(w>.996)return texture(uSurf,vec3(q.zw,l));
+#endif
+ return mix(texture(uSurf,vec3(q.xy,l)),texture(uSurf,vec3(q.zw,l)),w);}
 // Normal map: 0 stone, 1 asphalt. xy is the slope along the surface, z how open it is (0 deep in a crack).
 // Worn patches show their cracks in full, the rest only faintly.
 vec3 relief(vec2 u,float l,vec2 big){
 #ifdef NOBUMP
  return vec3(0.,0.,.93);
 #endif
- float n=big.y+.5,k=smoothstep(.02,.17,big.x*.6-big.y*.8),w;vec4 q=twin(u,8.,n,w);vec3 t=mix(texture(uNrm,vec3(q.xy,l)).rgb,texture(uNrm,vec3(q.zw,l)).rgb,w);return vec3((t.xy*2.-1.)*mix(.38,1.,k),mix(1.,t.z,.18+.82*k));}
+ float n=big.y+.5,k=smoothstep(.02,.17,big.x*.6-big.y*.8),w;vec4 q=twin(u,8.,n,w);vec3 t;
+#ifdef PICK
+ if(w<.004)t=texture(uNrm,vec3(q.xy,l)).rgb;else if(w>.996)t=texture(uNrm,vec3(q.zw,l)).rgb;else
+#endif
+ t=mix(texture(uNrm,vec3(q.xy,l)).rgb,texture(uNrm,vec3(q.zw,l)).rgb,w);return vec3((t.xy*2.-1.)*mix(.38,1.,k),mix(1.,t.z,.18+.82*k));}
 float h21(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 )";
 static const char* CITY_V = R"(
@@ -193,12 +205,20 @@ const vec4 G[10]=vec4[10](vec4(1.,0.,.25,0.),vec4(0.,1.,.3,0.),vec4(0.,.0,.5,.12
 const vec4 S[10]=vec4[10](vec4(.15,.0003,14.,.10),vec4(.10,.0003,26.,.22),vec4(.10,.0000,80.,.55),vec4(.24,.0002,46.,1.1),vec4(0.,0.,320.,2.6),vec4(.035,.0001,18.,.13),vec4(.46,.0004,9.,.055),vec4(0.,0.,10.,0.),vec4(.26,.0006,9.,.05),vec4(.12,.0004,26.,.22)); // contrast, bump, gloss, sheen
 const float R[10]=float[10](.015,.05,.17,.62,.16,.025,.03,0.,.01,.05);
 uniform vec3 uFill,uKey,uKeyC;void main(){vec3 n=normalize(vN),v=normalize(vP-uEye),c=vC;vec4 s=S[vM];float open=vM==6?mix(1.,vA.x,.55):vA.x,edge=vA.y;
+#ifdef PLAINBODY
+ vec4 g=vec4(.5);float h=.5,big=.5;
+#else
  vec3 gu=vB*(vM==0?74.:vM==8?62.:vM==5?46.:vM==1?26.:15.);if(vM==6)gu=vec3(vB.x*58.,vB.y*9.,vB.z*34.);float far=smoothstep(.55,.06,max(length(dFdx(gu)),length(dFdy(gu)))*12.);vec4 g=texture(uGrain,gu);float h=dot(g,G[vM])/max(dot(G[vM],vec4(1.)),.01),big=texture(uGrain,vB*1.7+.3).b;
  if(vM==0||vM==8||vM==1){float w=texture(uGrain,vB*vec3(7.,3.6,7.)+.17).b+.5*texture(uGrain,vB*vec3(15.,9.,15.)).b;h+=w*(vM==1?.7:3.2);}
  if(s.y>0.){vec3 dx=dFdx(vP),dy=dFdy(vP);float hx=dFdx(h),hy=dFdy(h);vec3 r1=cross(dy,n),r2=cross(n,dx);float det=dot(dx,r1);n=normalize(abs(det)*n-s.y*(vM==0||vM==8?3.2:vM==5?1.6:4.)*(.15+.85*far)*sign(det)*(hx*r1+hy*r2)+n*1e-9);}
+#endif
  c*=1.+s.x*(dot(g,G[vM])/max(dot(G[vM],vec4(1.)),.01)-.5)*2.;c*=vM==4?1.:mix(vM==2?.90:.89,vM==2?1.03:1.05,smoothstep(.25,.62,big+(g.b-.5)*.35));
  if(vM!=4&&vM!=7)c=mottle3(c,vB*1.9,vM==5?.22:vM==6?.35:vM==2?.42:.60);
- if(vM==5){c*=mix(vec3(1.05,.95,.92),vec3(.97,1.01,1.01),smoothstep(.3,.65,texture(uGrain,vB*4.3).b));float t=edge*2.-1.;c=t>0.?mix(c,c*vec3(.90,.58,.55),t):mix(c,c*vec3(.22,.20,.21),-t);}
+ if(vM==5){
+#ifndef PLAINBODY
+  c*=mix(vec3(1.05,.95,.92),vec3(.97,1.01,1.01),smoothstep(.3,.65,texture(uGrain,vB*4.3).b));
+#endif
+  float t=edge*2.-1.;c=t>0.?mix(c,c*vec3(.90,.58,.55),t):mix(c,c*vec3(.22,.20,.21),-t);}
  if(vM==2||vM==3||vM==1){float worn=smoothstep(.60,.86,edge+(g.b-.5)*.35);c=mix(c,c*1.15+vec3(.10,.10,.095)*(vM==1?.35:1.),worn*.55);c*=mix(.55,1.,smoothstep(.10,.44,edge));}
  float d=dot(n,uSun),nl=max(d,0.);if(vM==5)nl=max((d+.28)/1.28,0.);if(vM==6)nl=max((d+.2)/1.2,0.);float sh=nl>.001?shade(vP,normalize(vN)):0.;sh*=smoothstep(.10,.55,open);
  vec3 amb=mix(uHor*.26+uAmb*.26+uSunCol*.05,uAmb,n.y*.5+.5)*open*open;float ndv=max(dot(-v,n),0.);

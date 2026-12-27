@@ -48,7 +48,7 @@ private:
 public: struct Mirror { V3 n; float d; }; std::vector<Mirror> mirrors; private: GLuint pTwin = 0; void drawTwins(); /* flat shiny surfaces near him, and the people in them */
     std::vector<BodyDraw> bodies; std::vector<Inst> insts; std::vector<FxVtx> fxA, fxG; std::vector<UiVtx> ui; std::vector<UiCmd> cmds;
     void programs(); GLuint pAo = 0, pAoB = 0, aoFbo[2] = {}, aoTex[2] = {}, depFbo = 0, depTex = 0; bool aoOk = true, aoTried = false; GLuint rawDepth = 0; float nearDeep = 520, nearWide = 68;
-    GLuint pWallFar = 0, pCityFar = 0, pCopy = 0, midFbo = 0, midTex = 0; /* distant blocks; the finished picture before it is enlarged */ GLuint oneFbo = 0, msFbo = 0, msCol = 0, msDep = 0, fbo = 0, tex = 0, bloomFbo[2] = {}, bloomTex[2] = {}, farFbo = 0, farTex = 0, nearFbo = 0, nearTex = 0;
+    bool aniso = false; GLuint pWallFar = 0, pCityFar = 0, pCopy = 0, midFbo = 0, midTex = 0; /* distant blocks; the finished picture before it is enlarged */ GLuint oneFbo = 0, msFbo = 0, msCol = 0, msDep = 0, fbo = 0, tex = 0, bloomFbo[2] = {}, bloomTex[2] = {}, farFbo = 0, farTex = 0, nearFbo = 0, nearTex = 0;
     GLuint cityVao = 0, cityVbo = 0, cityIbo = 0, bodyVao[BODY_COUNT][3] = {}, grain = 0, surf = 0, nrm = 0, fxVao = 0, fxVbo = 0, uiVao = 0, uiVbo = 0, instVao = 0, instVbo = 0, emptyVao = 0; int bodyN[BODY_COUNT][3] = {}, carN = 0;
     GLuint pCity = 0, pCityD = 0, pBody = 0, pBodyD = 0, pCar = 0, pCarD = 0, pWater = 0, pSky = 0, pFx = 0, pUi = 0, pPost = 0, pDown = 0, pBlur = 0, noise = 0, fontTex = 0;
     V3 focus; M4 farVp, nearVp; int farTime = -1;
