@@ -136,7 +136,7 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     // Sharpness follows the speed. (Code time is no guide: once frames queue up it reads 16 ms, just waiting for the screen.)
     // Every change gets one reading to settle. 30 fps is the last resort, for places that stay under about 42; after a while it tries 60 again.
     static int place = -2, settle = 0, misses = 0, held = 0, patience = 10; static float ceiling = 1; const float least = .50f;
-    if (game.inRoom != place) { place = game.inRoom; ceiling = 1; _good = misses = held = 0; patience = 10; settle = 1; if (_half) { _half = NO; gfx.res = .65f; _link.preferredFramesPerSecond = 60; } if (place >= 0) gfx.res = MIN(gfx.res, .69f); }
+    if (game.inRoom != place) { place = game.inRoom; ceiling = 1; _good = misses = held = 0; patience = 10; settle = 1; if (_half) { _half = NO; gfx.res = .65f; _link.preferredFramesPerSecond = 60; } gfx.res = MIN(gfx.res, place >= 0 ? .69f : .57f); } // about where each settles, so nobody waits for it to get there
     else if (settle > 0) settle--;
     else if (_half && ++held >= patience) { held = misses = _good = 0; patience = MIN(patience * 2, 60); _half = NO; ceiling = .7f; gfx.res = .55f; settle = 1; _link.preferredFramesPerSecond = 60; }
     else {
