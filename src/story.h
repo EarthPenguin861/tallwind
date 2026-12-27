@@ -1,14 +1,17 @@
 #pragma once
 #include "render.h"
 #include "rooms.h"
-enum Cast { C_ALEX, C_PRIYA, C_DEZ, C_SAM, C_JUNIE, C_VOSS, C_WEAVER, C_GADFLY, C_GLITCH, C_PARK, C_HALE, C_ILSE };
+enum Cast { C_ALEX, C_PRIYA, C_DEZ, C_SAM, C_JUNIE, C_VOSS, C_WEAVER, C_GADFLY, C_GLITCH, C_PARK, C_HALE, C_ILSE, C_TESS };
 enum StageKind { ST_GO, ST_FIGHT, ST_RINGS, ST_CHASE, ST_STREET, ST_TOWER, ST_BOSS,
     ST_LOSE,    // a fight Alex cannot win
     ST_LATE,    // a rescue he cannot reach in time
+    ST_CHANGE,  // go inside and put the suit on
+    ST_ENTER,   // only go inside
     ST_ROOM,    // go inside a place, search it, answer its question
     ST_TRAIL,   // follow a black filament from roof to roof
     ST_SCENE,   // a short scene in the middle of a chapter
     ST_MARK,    // get to a landmark; a: which one
+    ST_HANG,    // hang up a: so many of them
     ST_CHOICE,  // something only the player can decide; a: which choice
     ST_FALL };  // the drop from the tower with no power
 struct Beat { Cast who; const char* text; int shot; bool radio = false; int pick = 0; };   // shot 0 wide, 1 on the speaker, 2 low angle; pick: only said after that choice, see picked()
@@ -16,8 +19,9 @@ struct Beat { Cast who; const char* text; int shot; bool radio = false; int pick
 // b: 1 on a fight means it happens outside again
 struct Stage { StageKind kind; const char* goal; const char* foes; float a, b, limit; std::vector<Beat> talk = {}; int pick = 0; const char* eased = nullptr; };   // eased: who turns up instead after that choice
 // A choice and an option are written as one number: 32 is choice 3, option 2.
-struct Choice { const char *ask, *opt[3], *sub[3], *after[3]; int dflt; }; constexpr int CHOICE_N = 6; extern const Choice CHOICES[CHOICE_N];
+struct Choice { const char *ask, *opt[3], *sub[3], *after[3]; int dflt; }; constexpr int CHOICE_N = 8; /* the last is not asked: 71 the people at the memorial were saved, 72 they were taken */ constexpr float CHOICE_TIME = 15; /* after that it is decided without you: option 3 of two, or any of three */ extern const Choice CHOICES[CHOICE_N];
 struct Chapter { const char* name; int tod; V2 spot; std::vector<Beat> open; std::vector<Stage> stages; std::vector<Beat> close; };
+struct Case { int after; Chapter c; }; extern const std::vector<Case> CASES; // side cases, open once that many chapters are done
 extern const std::vector<Chapter> CHAPTERS; extern const std::vector<Beat> PROLOGUE; extern const char* const CAST_NAME[]; extern const Palette CAST_PAL[]; extern const Palette HERO_PAL;
 constexpr int CH_SUIT = 2, CH_FILAMENTS = 4, CH_LOOM = 24;                          // when the suit, the black filaments and the Loom appear
 struct Landmark { const char* name; const char* text; }; constexpr int LANDMARK_N = 8; extern const Landmark LANDMARKS[];

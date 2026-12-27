@@ -34,7 +34,7 @@ vec2 o=vec2(.055,.032)/uPen.y;
  f=mix(k,f,smoothstep(.42,.5,m));}
  return f;}
 vec3 fogit(vec3 c,vec3 p){vec3 v=p-uEye;float d=length(v);v/=d;float f=1.-exp(-d*uFog*exp(-max(p.y,0.)*.004)),s=max(dot(v,uSun),0.);return mix(c,uHor*.92+uSunCol*(.12*s*s*s),f);}
-vec4 tone(vec3 c){c*=uExp;c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);return vec4(sqrt(clamp(c,0.,1.)),1.);}
+vec4 tone(vec3 c){c*=uExp;c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);return vec4(sqrt(clamp(c,0.,1.)),0.);}
 // Layered noise. Scales and angles that never line up, so the sum has no visible repeat. All are centred on 0.
 const mat2 T1=mat2(.8,.6,-.6,.8),T2=mat2(.3846,.9231,-.9231,.3846);
 vec2 patches(vec2 p){vec2 a=texture(uNoise,T1*p*.0213).rg,b=texture(uNoise,T2*p*.00871+.37).rg;return vec2(a.r*.55+b.g*.45,a.g*.5+b.r*.5)-.5;}
@@ -127,16 +127,18 @@ void main(){vec3 n=normalize(vN),c=vC,v=vP-uEye;float dist=length(v);v/=dist;int
  if(m!=8&&m!=10)c=mottle(c,big,gr*1.7,m==5?.60:.75);
 #endif
 
- vec3 n0=n;n=normalize(n+bump*lit_);float d_=dot(n,uSun),nl=max(d_,0.);if(m==10)nl=nl*.65+.28;float sh=nl>.001?shade(vP,normalize(vN)):0.;
+ float refl=0.;vec3 n0=n;n=normalize(n+bump*lit_);float d_=dot(n,uSun),nl=max(d_,0.);if(m==10)nl=nl*.65+.28;float sh=nl>.001?shade(vP,normalize(vN)):0.;
  vec3 amb=mix(uHor*.30+uAmb*.30+uSunCol*.045,uAmb,n.y*.5+.5)*ao;amb*=max(1.+1.1*dot(n-n0,normalize(vec3(uSun.x,.25,uSun.z))),.3); // in the shade the brighter side of the sky picks out the edges
  vec3 col=c*(uSunCol*nl*sh+amb);
 #ifdef WALL
- col=col*lit_+add*(.35+.65*max(sh,.55));
+ col=col*lit_+add*(.35+.65*max(sh,.55));refl=(1.-lit_)*(.20+.70*pow(1.-max(dot(-v,normalize(vN)),0.),2.));
 #else
+ if(m==5||m==9){float fr=pow(1.-max(dot(-v,normalize(vN)),0.),3.),wet=smoothstep(uLights>.01?.50:.60,uLights>.01?.62:.68,texture(uNoise,vP.xz*.031).g)*(m==5?1.:.6);c*=1.-.45*wet;col*=1.-.35*wet;refl=wet*(.16+.64*fr)+gloss*fr*.25;if(wet>.01)col+=mix(uHor,uZen,.4)*wet*(.03+.30*fr);}
+ else if(m!=8&&m!=7&&m!=10)refl=gloss*.12*pow(1.-max(dot(-v,normalize(vN)),0.),3.);
  vec3 hv=normalize(uSun-v);float sp=max(dot(n,hv),0.);sp*=sp;sp*=sp;sp*=sp;col+=uSunCol*sh*sp*sp*sp*gloss*.35;
 #endif
  if(uLights>.01&&vP.y<14.&&m!=8){vec2 b=(fract(vP.xz/84.+.5)-.5)*84.;vec2 e=abs(abs(b)-11.);float lp=exp(-min(e.x,e.y)*.20)*exp(-vP.y*.2);float spot=.45+.55*smoothstep(.9,.1,abs(fract((e.x<e.y?vP.z:vP.x)/28.+.15)-.5)*2.);col+=c*vec3(1.,.64,.34)*lp*spot*uLights*1.5;}
- col+=glow;o=tone(fogit(col,vP));}
+ col+=glow;o=tone(fogit(col,vP));o.a=refl;}
 )";
 static const char* DEPTH_V = "layout(location=0)in vec3 aP;uniform mat4 uVp;void main(){gl_Position=uVp*vec4(aP,1.);}";
 static const char* DEPTH_F = "void main(){}";
@@ -170,11 +172,12 @@ void main(){vec3 n=normalize(vN),v=normalize(vP-uEye),c=vC,em=vec3(0.);float gl=
  vec3 col=c*L;float ndv=max(dot(-v,n),0.);
  if(uSunny>.5){float nl=dot(n,uSun);if(nl>0.){float s=shade(vP,n);col+=c*uSunCol*nl*s*.9;}}
  if(gl>.02){float b=dot(L,vec3(.33)),sp=0.;vec3 sc=vec3(0.);for(int i=0;i<3;i++){vec3 l=uLamp[i]-vP;float d2=dot(l,l);vec3 hv=normalize(l*inversesqrt(d2)-v);float s=max(dot(n,hv),0.);s=pow(s,mix(14.,130.,gl*gl));sc+=uLampC[i]*(s/(d2+1.2));sp+=s;}col+=(m==5?c*2.:vec3(1.))*sc*gl*min(b*3.,1.)*(.25+gl*1.1);col+=L*gl*(.05+.55*pow(1.-ndv,4.))*(m==5?c*1.6+.05:vec3(.55));}
- col+=uTint*uGlow*(.10+.90*pow(1.-ndv,2.));o=tone(col);}
+ col+=uTint*uGlow*(.10+.90*pow(1.-ndv,2.));o=tone(col);if(gl>.02&&n.y>.5&&vQ.y<.05)o.a=min(gl*(.16+.75*pow(1.-ndv,3.)),.7);}
 )";
 #define SKIN "layout(location=0)in vec3 aP;layout(location=1)in vec4 aN;layout(location=2)in uvec4 aJ;layout(location=3)in uvec4 aX;uniform mat4 uVp;uniform mat4 uB[16];mat4 sk(){float w=float(aJ.z)/255.;return uB[aJ.x]*w+uB[aJ.y]*(1.-w);}\n" \
  "uniform vec3 uSway;uniform vec4 uHead;vec3 hang(vec3 p){float k=float(aX.w)/255.;if(k>0.){float a=k*k*(3.-2.*k);p+=uSway*a*(1.+.16*sin(aP.x*47.+1.)*sin(aP.z*39.+aP.x*21.));vec2 f=p.xz-uHead.xz;p.xz+=f/max(length(f),.02)*max(uSway.y,0.)*a*1.1;vec3 d=p-uHead.xyz;float l=length(d);if(l<uHead.w)p=uHead.xyz+d*(uHead.w/max(l,.001));}return p;}\n"
 static const char* BODYD_V = SKIN "void main(){gl_Position=uVp*vec4(hang((sk()*vec4(aP,1.)).xyz),1.);}";
+static const char* TWIN_V = SKIN "uniform vec3 uPal[8];uniform float uGlow;uniform mat4 uFlip;out vec3 vP,vN,vC,vB;out vec2 vA;flat out float vG;flat out int vM;void main(){mat4 m=sk();vec4 p=m*vec4(aP,1.);p.xyz=hang(p.xyz);p=uFlip*p;vP=p.xyz;vN=mat3(uFlip)*(mat3(m)*aN.xyz);vC=uPal[aJ.w];vB=aP;vA=vec2(aX.yz)/255.;vM=int(aX.x);vG=vM==7?uGlow:0.;gl_Position=uVp*p;}"; // the same figure on the far side of a mirror
 static const char* BODY_V = SKIN "uniform vec3 uPal[8];uniform float uGlow;out vec3 vP,vN,vC,vB;out vec2 vA;flat out float vG;flat out int vM;void main(){mat4 m=sk();vec4 p=m*vec4(aP,1.);p.xyz=hang(p.xyz);vP=p.xyz;vN=mat3(m)*aN.xyz;vC=uPal[aJ.w];vB=aP;vA=vec2(aX.yz)/255.;vM=int(aX.x);vG=vM==7?uGlow:0.;gl_Position=uVp*p;}";
 // People, robots and cars. Each material has its own weave or grain, sheen and reflection.
 static const char* BODY_F = R"(

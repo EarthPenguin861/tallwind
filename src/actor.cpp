@@ -18,8 +18,9 @@ static float cyc(const float* k, float ph) { // eight keys in degrees round a cy
     float t = ph / (2 * PI); t = (t - floorf(t)) * 8; int i = int(t) & 7; float f = t - floorf(t), a = k[(i + 7) & 7], b = k[i], c = k[(i + 1) & 7], d = k[(i + 2) & 7];
     return (b + .5f * f * (c - a + f * (2*a - 5*b + 4*c - d + f * (3*(b - c) + d - a)))) * (PI / 180);
 }
-//                                 contact, loaded, under, toe-off, tuck, fold, drive, reach
-static const float RUN_T[8] = {30, 20, 0, -21, -14, 18, 50, 46}, RUN_K[8] = {16, 36, 28, 14, 58, 104, 88, 32}, RUN_F[8] = {11, -15, -24, 20, 20, 12, 2, 4};
+// A run: on the ground for a quarter of the cycle per leg, so between strides both feet are in the air.
+//                                 contact, under, toe-off, trail, fold, drive, knee high, reach
+static const float RUN_T[8] = {32, 2, -30, -24, 14, 50, 64, 52}, RUN_K[8] = {20, 32, 12, 62, 114, 110, 82, 38}, RUN_F[8] = {15, -26, 20, 24, 16, 8, 4, 8};
 static const float WALK_T[8] = {24, 14, 2, -12, -15, 6, 25, 29}, WALK_K[8] = {4, 14, 8, 10, 38, 58, 38, 8}, WALK_F[8] = {9, 0, -6, -2, 12, 6, 0, 4};
 Pose animPose(Anim a, float ph, float speed) {
     Pose p; float s = sinf(ph), c = cosf(ph);
@@ -32,15 +33,17 @@ Pose animPose(Anim a, float ph, float speed) {
         p.r[J_PELVIS].y = -.35f; p.r[J_SPINE].x = .2f; p.r[J_HEAD] = {-.15f, .3f, 0}; p.hip.y = -.09f + s * .012f;
         arm(p, 1, .95f, .15f, 1.75f); arm(p, -1, .7f, .2f, 1.9f); leg(p, 1, .55f, .12f, .7f, -.15f); leg(p, -1, -.25f, .16f, .55f, -.2f); break;
     case Anim::Walk: case Anim::Run: {
-        float run = a == Anim::Walk ? 0 : smooth(2.5f, 7, speed), fast = smooth(9, 16, speed), C = cosf(ph), low = 0;
+        float run = a == Anim::Walk ? 0 : smooth(2.5f, 6, speed), fast = smooth(9, 15, speed), C = cosf(ph), low = 0;
+        auto stand = [&](float f) { float th = cyc(RUN_T, f) * (1 + .12f * fast), kn = cyc(RUN_K, f), ft = cyc(RUN_F, f); return .41f * cosf(th) + .41f * cosf(th - kn) + .13f * std::max(0.f, sinf(kn - th + ft)); }; // hip height over a planted foot, up on its toes at the end
         for (int q = 1; q >= -1; q -= 2) {
-            float f = ph + (q > 0 ? 0 : PI), th = mixf(cyc(WALK_T, f), cyc(RUN_T, f), run) * (1 + .20f * fast), kn = mixf(cyc(WALK_K, f), cyc(RUN_K, f), run) * (1 + .08f * fast), ft = mixf(cyc(WALK_F, f), cyc(RUN_F, f), run);
-            leg(p, q, th, .015f, kn, ft); low = std::max(low, .41f * cosf(th) + .41f * cosf(th - kn));
-            float sw = -cosf(f - .15f), A = mixf(.38f, .80f, run) + .22f * fast; // each arm works against the leg on its own side
-            arm(p, q, sw * A - .06f, mixf(.10f, .16f, run), mixf(.30f, 1.45f, run) + sw * .34f * run, -.18f * run * std::max(sw, 0.f));
+            float f = ph + (q > 0 ? 0 : PI), wt = cyc(WALK_T, f), wk = cyc(WALK_K, f), th = mixf(wt, cyc(RUN_T, f) * (1 + .12f * fast), run), kn = mixf(wk, cyc(RUN_K, f), run), ft = mixf(cyc(WALK_F, f), cyc(RUN_F, f), run);
+            leg(p, q, th, .015f, kn, ft); low = std::max(low, .41f * cosf(wt) + .41f * cosf(wt - wk));
+            float sw = -cosf(f + .40f * run - .15f * (1 - run)), A = mixf(.38f, .98f, run) + .24f * fast; // each arm works against the leg on its own side
+            arm(p, q, sw * A - .10f - .08f * run, mixf(.10f, .15f, run), mixf(.30f, 1.62f, run) + sw * .30f * run, -.22f * run * std::max(sw, 0.f));
         }
-        float half = ph / PI; half -= floorf(half); float air = half > .74f ? sinf((half - .74f) / .26f * PI) * (.055f + .03f * fast) * run : 0; // both feet off the ground between strides
-        p.hip.y = low - .82f + air; float yaw = mixf(.07f, .13f, run) + .05f * fast; p.r[J_PELVIS] = {0, -C * yaw, sinf(ph) * .035f}; p.r[J_SPINE] = {mixf(.04f, .14f, run) + .10f * fast, C * yaw, -sinf(ph) * .03f}; p.r[J_CHEST] = {.05f * run, C * yaw * 1.9f, 0}; p.r[J_HEAD] = {-(mixf(.03f, .15f, run) + .10f * fast), -C * yaw * 1.9f, 0};
+        float half = ph / PI; half -= floorf(half); float u = sat(half * 2 - 1), up = half < .5f ? stand(half * PI) : mixf(stand(PI * .5f), stand(0), u) + 4 * u * (1 - u) * (.065f + .045f * fast); // planted, then a real leap
+        p.hip.y = mixf(low, up, run) - .82f; float yaw = mixf(.07f, .17f, run) + .05f * fast, lean = .20f * run + .14f * fast;
+        p.r[J_PELVIS] = {.06f * run, -C * yaw, sinf(ph) * .045f}; p.r[J_SPINE] = {.04f + lean, C * yaw, -sinf(ph) * .04f}; p.r[J_CHEST] = {.07f * run, C * yaw * 1.7f, 0}; p.r[J_HEAD] = {-(.03f + lean * .95f + .08f * run), -C * yaw * 1.7f, 0};
         break; }
     case Anim::Fall:
         p.r[J_SPINE].x = .18f; p.r[J_HEAD].x = .1f;
@@ -76,6 +79,7 @@ Pose animPose(Anim a, float ph, float speed) {
     case Anim::Spin: arm(p, 1, 0, 1.5f, .1f); arm(p, -1, 0, 1.5f, .1f); leg(p, 1, -.2f, .1f, .2f, .6f); leg(p, -1, .5f, .15f, 1.2f, .6f); p.r[J_SPINE].x = -.2f; break;
     case Anim::Hurt: p.r[J_SPINE].x = -.45f; p.r[J_HEAD].x = -.3f; arm(p, 1, .4f, .8f, .8f); arm(p, -1, .2f, .9f, .7f); leg(p, 1, .4f, .15f, .7f); leg(p, -1, -.3f, .15f, .6f); p.hip.y = -.08f; break;
     case Anim::Limp: p.r[J_SPINE].x = -.22f; p.r[J_HEAD].x = -.35f; p.r[J_HEAD].y = .25f; arm(p, 1, 1.30f, .55f, .35f); arm(p, -1, 1.05f, .70f, .55f); leg(p, 1, .75f, .16f, .60f); leg(p, -1, .45f, .22f, .85f); break; // on his back, limbs trailing upward
+    case Anim::Bound: p.r[J_SPINE].x = .10f; p.r[J_HEAD].x = .42f; p.r[J_HEAD].y = .18f; arm(p, 1, .10f, .03f, .30f); arm(p, -1, .06f, .03f, .42f); leg(p, 1, .16f, .03f, .34f); leg(p, -1, .05f, .03f, .22f); break; // strung up
     case Anim::Down: p.r[J_HEAD].y = .7f; arm(p, 1, 0, 1.0f, .5f); arm(p, -1, .1f, .6f, .9f); leg(p, 1, .1f, .25f, .4f); leg(p, -1, .3f, .1f, .8f); break;
     case Anim::Aim: p.r[J_SPINE].x = .08f; p.r[J_PELVIS].y = .5f; p.r[J_HEAD].y = -.4f; arm(p, -1, 1.5f, -.35f, .05f); arm(p, 1, 1.3f, -.4f, .6f); leg(p, 1, -.25f, .12f, .25f); leg(p, -1, .35f, .1f, .35f); p.hip.y = -.05f; break;
     case Anim::Windup: p.r[J_SPINE] = {-.15f, 0, 0}; p.r[J_CHEST].y = .75f; arm(p, -1, -.7f, .7f, 1.7f); arm(p, 1, .9f, .2f, 1.4f); leg(p, 1, .5f, .1f, .6f); leg(p, -1, -.4f, .15f, .5f); p.hip.y = -.1f; break;

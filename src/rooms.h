@@ -11,7 +11,7 @@ struct Range { int first = 0, count = 0; };
 struct Room {
     V3 o, size, door, talk; float inYaw = 0, talkYaw = 0; V3 amb{.10f,.10f,.11f}; float expo = 1.1f; bool sky = false;
     std::vector<V3> spawns, ghost; std::vector<Lamp> lamps, windows; std::vector<Box> occ;   // occ: what blocks light, in room space
-    std::vector<RVtx> v; std::vector<uint32_t> idx; Range solid, pane, leaf; V3 leafLo, leafHi, leafSlide; int leafBox = -1; bool open = false; float slide = 0; int baked = -1; V3 bounce;
+    std::vector<RVtx> v; std::vector<uint32_t> idx; Range solid, pane, leaf, way; V3 hinge; float ajar = 0; /* the street door on its hinge, 1 = wide open */ V3 leafLo, leafHi, leafSlide; int leafBox = -1; bool open = false; float slide = 0; int baked = -1; V3 bounce;
     std::vector<std::vector<uint16_t>> cells; std::vector<uint16_t> wide; int gw = 0, gd = 0; void sortOcc();   // occ by square metre of floor, so a ray only meets what it passes
     bool lit(V3 a, V3 b) const; V3 lightAt(V3 p, V3 n, int samples = 3) const; void bake(int time);
 };

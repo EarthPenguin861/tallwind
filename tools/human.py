@@ -59,7 +59,10 @@ def figure(r):
         for i in range(1, 6): # relaxed fingers
             Rf, off, ax = RH.copy(), h[1], fw * (-1 if q > 0 else 1)
             for j in (1, 2, 3):
-                b = f'finger{i}-{j}.{n}'; a = hd(b); at = Rf @ a * g_ + off; t = (0.10, .10, .12)[j - 1] if i == 1 else (.20 + .05 * i, .34, .22)[j - 1]; Rf = about(ax, t) @ Rf; off = at - Rf @ a * g_; M[b] = (Rf * g_, off)
+                b = f'finger{i}-{j}.{n}'; a = hd(b); at = Rf @ a * g_ + off; t = (.22, .16, .18)[j - 1] if i == 1 else (.26 + .06 * i, .62 + .03 * i, .40)[j - 1]; Rf = about(ax, t) @ Rf
+                if i == 1: Rf = about(np.cross(fw, d), (.46, .10, .16)[j - 1]) @ Rf # the thumb lies along the hand, not out from it
+                elif j == 1: Rf = about(np.cross(fw, d), (3.5 - i) * .035) @ Rf # fingers side by side
+                off = at - Rf @ a * g_; M[b] = (Rf * g_, off)
         hub = np.array([.095 * q, .91, 0]); hp, kn_, an = J(l + '-upper-leg'), J(l + '-knee'), J(l + '-ankle'); d = np.array([np.sin(.12) * q, -np.cos(.12), 0.]); R1 = rot(kn_ - hp, d); u = bone(R1, np.linalg.norm(kn_ - hp), .41, hp, hub); K = hub + d * .41; R2 = rot(an - kn_, d); lo = bone(R2, np.linalg.norm(an - kn_), .41, kn_, K); A2 = hub + d * .82
         for b in (f'upperleg01.{n}', f'upperleg02.{n}'): M[b] = u
         for b in (f'lowerleg01.{n}', f'lowerleg02.{n}'): M[b] = lo

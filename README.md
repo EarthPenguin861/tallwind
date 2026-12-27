@@ -9,6 +9,8 @@ You are Alex Moreno, a broke engineering student who was declared dead after a n
 - Eighteen places to go inside and search: 108 things to pick up, turn over and read, locks whose codes you work out, and a question at the end that you answer from what you found
 - Swinging, wall running, zips, slingshot launches, dives and updrafts
 - Combos, launchers, dodges, thread yanks, three gadgets and a workbench with nine upgrades
+- Hang dazed enemies up from lamp posts, walls, roof edges and ceilings; catch drones and ride them
+- Ten side cases, a wardrobe with suits and hairstyles, and choices with a time limit
 - 18 side jobs, 30 lost spools, 8 landmarks, and trouble in the streets of New Manhattan
 
 Hero, world and story by EarthPenguin861. The project was first called Tallwind, and the app keeps that name internally so updates install over the old version.

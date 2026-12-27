@@ -1,6 +1,11 @@
 // Bug-Man: a stolen prototype suit under home-made insect armour.
 #include "anatomy.h"
 static void helmet(Sculpt& s) { s.egg({0,1.700f,-.014f}, {.106f,.105f,.126f}, .02f); s.egg({0,1.640f,-.024f}, {.100f,.088f,.107f}, .045f); s.cone({-.060f,1.728f,.066f}, {.060f,1.728f,.066f}, .030f, .030f, .030f); s.egg({0,1.655f,-.085f}, {.062f,.050f,.048f}, .035f); }
+static void shrink(Figure& f) { // the helmet and what sits on it, a little smaller than sculpted
+    const float K = .925f; const V3 o{0,1.530f,-.010f}; auto move = [&](V3 p) { return o + (p - o) * K; };
+    for (Sculpt& s : f.parts) if (s.joint == J_HEAD) for (Prim& p : s.ps) { p.a = move(p.a); if (p.kind == Prim::Cone) p.b = move(p.b); else if (p.kind != Prim::Ring) p.b = p.b * K; p.ra *= K; p.rb *= K; p.k *= K; p.inv /= K * K; p.lo = move(p.lo); p.hi = move(p.hi); }
+    for (auto& t : f.turned) if (t.joint == J_HEAD) { t.c = move(t.c); for (Prof& p : t.pr) { p.r *= K; p.y *= K; } }
+}
 void hero(Figure& f) {
     Build b; b.wide = 1.10f; b.waist = .96f; b.arms = 1.15f; b.legs = 1.12f; b.muscle = 1.35f; const V3 FACE{0,1.622f,.150f}, FH{.078f,.066f,.105f};
     { Sculpt& s = f.part(MT_CLOTH, 0, .0042f); s.fold = .0030f; torso(s, b); for (int q : {1, -1}) { arm(s, q, b); leg(s, q, b); } }
@@ -13,8 +18,7 @@ void hero(Figure& f) {
     { Sculpt& s = f.part(MT_PAINT, 5, .0030f, J_CHEST); chest(s); s.grow = .0125f; s.block({0,1.392f,.14f}, {.0055f,.026f,.06f}, .003f, .003f).keep(); }                                                                                                               // status bar
     for (int i = 0; i < 4; i++) { float y = 1.222f - i*.043f, w = .098f - i*.007f; Sculpt& s = f.part(MT_PAINT, i & 1 ? 2 : 7, .0040f); s.hang({0,y,.05f}); torso(s, b); s.grow = .0100f - i*.0011f; s.block({0,y,.11f}, {w,.0255f,.10f}, .014f, .004f, {.10f,0,0}).keep(); for (int q : {1, -1}) s.block({(w - .012f)*q,y - .026f,.12f}, {.030f,.012f,.12f}, .004f, .004f, {0,0,.55f*q}).cut(); }
     for (int q : {1, -1}) { float o = float(q), x = .185f * q, h = .095f * q; int U = q > 0 ? J_UARM_L : J_UARM_R, W = U + 1, T = q > 0 ? J_THIGH_L : J_THIGH_R, S = T + 1, B = T + 2;
-        { Sculpt& s = f.part(MT_RUBBER, 6, .0030f); s.fold = .0030f; s.care = 1.4f; leg(s, q, b); s.grow = .0022f; s.at(Z_LEG, q); s.block({h + .07f*o,.66f,.012f}, {.06f,.22f,.0022f}, .001f, .002f, {.05f,0,0}).keep(); } // seams
-        { Sculpt& s = f.part(MT_RUBBER, 6, .0030f); s.fold = .0030f; s.care = 1.4f; leg(s, q, b); s.grow = .0022f; s.at(Z_LEG, q); s.block({h,.800f,0}, {.12f,.0024f,.12f}, .001f, .002f, {.20f,0,.30f*o}).keep(); }
+        { Sculpt& s = f.part(MT_RUBBER, 6, .0030f); s.fold = .0030f; s.care = 1.4f; leg(s, q, b); s.grow = .0022f; s.at(Z_LEG, q); s.block({h + .05f*o,.56f,.012f}, {.04f,.14f,.0022f}, .001f, .002f, {.05f,0,0}).keep(); } // seams
         { Sculpt& s = f.part(MT_RUBBER, 6, .0030f); s.fold = .0030f; s.care = 1.4f; arm(s, q, b); s.grow = .0022f; s.at(Z_ARM, q); s.block({x,1.235f,0}, {.09f,.0024f,.09f}, .001f, .002f, {0,0,.25f*o}).keep(); }
         { Sculpt& s = f.part(MT_LEATHER, 6, .0042f); torso(s, b); s.grow = .0075f; s.block({.118f*o,1.24f,0}, {.0135f,.24f,.30f}, .003f, .003f, {0,0,-.05f*o}).keep(); }                                                                                    // harness
         { Sculpt& s = f.part(MT_METAL, 2, .0030f, J_SPINE); s.block({.112f*o,1.120f,.099f}, {.019f,.015f,.007f}, .004f, .004f, {0,.35f*o,0}); s.block({.114f*o,1.120f,.107f}, {.012f,.006f,.006f}, .002f, .002f, {0,.35f*o,0}).cut(6); }
@@ -30,7 +34,9 @@ void hero(Figure& f) {
         { Sculpt& s = f.part(MT_RUBBER, 6, .0042f); s.hang({x,1.140f,0}); arm(s, q, b); s.grow = .006f; s.at(Z_ARM, q); s.block({x + .012f*o,1.140f,-.050f}, {.046f,.046f,.048f}, .022f, .005f).keep(); s.ring({x + .004f*o,1.140f,-.055f}, .022f, .0026f, .003f, {PI/2,0,0}).cut(); }              // elbow pad
         { Sculpt& s = f.part(MT_PAINT, 7, .0038f, W); arm(s, q, b); s.grow = .0095f; s.at(Z_ARM, q); s.block({x + .032f*o,1.044f,.002f}, {.044f,.056f,.060f}, .014f, .005f).keep(); }                                                                                                 // forearm guard
         { Sculpt& s = f.part(MT_PAINT, 5, .0030f, W); s.care = 2.5f; arm(s, q, b); s.grow = .0122f; s.at(Z_ARM, q); s.block({x + .032f*o,1.072f,.002f}, {.044f,.0045f,.056f}, .002f, .002f).keep(); }
-        { Sculpt& s = f.part(MT_LEATHER, 6, .0032f); s.care = 1.2f; hand(s, q, 1.05f); s.cone({x,.930f,0}, {x,.893f,.001f}, .032f, .030f, .01f); if (!BODY) s.block({x + .013f*o,.838f,.002f}, {.007f,.026f,.031f}, .006f, .008f); if (!BODY) for (int i = 0; i < 4; i++) s.egg({x + .013f*o,.803f,(.031f - i*.0205f)*1.05f}, {.008f,.011f,.009f}, .005f); }                 // gloves
+        { Sculpt& s = f.part(MT_LEATHER, 6, .0032f); s.care = 1.2f; hand(s, q, 1.05f); s.cone({x,.930f,0}, {x,.893f,.001f}, .032f, .030f, .01f); if (!BODY) s.block({x + .013f*o,.838f,.002f}, {.007f,.026f,.031f}, .006f, .008f); if (!BODY) for (int i = 0; i < 4; i++) s.egg({x + .013f*o,.803f,(.031f - i*.0205f)*1.05f}, {.008f,.011f,.009f}, .005f); }
+        if (BODY) { { Sculpt& s = f.part(MT_PAINT, 2, .0030f); s.care = 1.4f; hand(s, q, 1.05f); s.grow = .0036f; s.block({x + .030f*o,.852f,.002f}, {.027f,.027f,.031f}, .008f, .003f).keep(); s.block({x + .030f*o,.852f,.002f}, {.03f,.0016f,.04f}, .001f, .002f).cut(); }
+            { Sculpt& s = f.part(MT_RUBBER, 6, .0030f); s.care = 1.4f; hand(s, q, 1.05f); s.grow = .0030f; s.block({x + .026f*o,.806f,.002f}, {.023f,.0085f,.046f}, .003f, .003f).keep(); } } // gloves: a plate on the back of the hand, padded knuckles
         // Wrist spool: thread wound on an amber bobbin beside the wrist, held in a steel cuff, with a nozzle to fire it.
         f.lathe({{.030f,.030f},{.0375f,.030f},{.0385f,.027f},{.0385f,-.024f},{.0375f,-.027f},{.028f,-.027f}}, {x,.950f,0}, {0,1,0}, 28, W, MT_METAL, 2, Z_ARM, q);
         f.lathe({{0,.031f},{.009f,.031f},{.011f,.028f},{.024f,.028f},{.0285f,.026f},{.0290f,.0215f},{.0225f,.0195f},{.0240f,.0145f},{.0225f,.0098f},{.0242f,.005f},{.0225f,0},{.0242f,-.005f},{.0225f,-.0098f},{.0240f,-.0145f},{.0225f,-.0195f},{.0290f,-.0215f},{.0285f,-.026f},{.024f,-.028f},{.011f,-.028f},{.009f,-.031f},{0,-.031f}}, {x + .061f*o,.950f,0}, {0,0,1}, 28, W, MT_PAINT, 5, Z_ARM, q);
@@ -52,8 +58,6 @@ void hero(Figure& f) {
         f.lathe({{0,.013f},{.011f,.013f},{.012f,.010f},{.017f,.010f},{.0215f,.007f},{.0225f,-.010f},{.018f,-.020f}}, {.050f*o,1.588f,.090f}, {.86f*o,-.30f,.62f}, 24, J_HEAD, MT_METAL, 2);
         f.lathe({{0,.012f},{.013f,.012f},{.016f,.009f},{.017f,.004f},{.026f,.003f},{.030f,-.002f},{.031f,-.016f}}, {.113f*o,1.662f,-.014f}, {o,.02f,.06f}, 28, J_HEAD, MT_PAINT, 5);
         f.lathe({{0,.010f},{.011f,.009f},{.014f,.004f},{.0165f,-.010f}}, {.050f*o,1.788f,.044f}, {.30f*o,.9f,.35f}, 16, J_HEAD, MT_PAINT, 5);
-        { Sculpt& s = f.part(MT_CLOTH, 7, .0026f, J_HEAD); s.care = .8f; s.loose = [](V3 p) { return .42f * smooth(1.765f, 1.900f, p.y); }; auto P = [&](float t) { return V3{(.050f + .014f*t + .066f*t*t)*o, 1.785f + .150f*t - .032f*t*t, .046f - .006f*t - .135f*t*t}; }; for (int i = 0; i < 6; i++) s.cone(P(i/6.f), P((i + 1)/6.f), .0060f - i*.0006f, .0054f - i*.0006f, .003f);
-          for (int i = 0; i < 14; i++) { float t = .20f + i * .056f; V3 c = P(t), d = norm(P(t + .02f) - c), n = norm(cross(d, {o * .9f,.15f,.35f})); float l = .040f * powf(sinf(PI * powf(t * .98f, .72f)), .8f) + .003f; for (int w = -1; w <= 1; w += 2) s.blade(c + (n * float(w) + d * .42f) * l * .5f, n * float(w) + d * .42f, d, {.0026f,l * .62f,.0052f}, .003f); } }
     }
     { Sculpt& s = f.part(MT_PAINT, 3, .0036f, J_HEAD); s.care = 1.6f; helmet(s); s.block(FACE, FH, .045f, .005f).cut(); s.block({0,1.520f,0}, {.2f,.046f,.2f}, .004f, .006f).cut(); for (int q : {1, -1}) for (int i = 0; i < 3; i++) s.block({.060f*q,1.768f - i*.019f,-.088f - i*.012f}, {.021f,.0042f,.03f}, .002f, .003f, {.7f,0,.12f*q}).cut(); }
     { Sculpt& s = f.part(MT_RUBBER, 6, .0044f, J_HEAD); helmet(s); s.grow = -.0060f; s.block({0,1.75f,-.12f}, {.12f,.06f,.07f}, .01f, .002f).keep(); }                                                                                                                       // liner behind the vents
@@ -67,7 +71,17 @@ void hero(Figure& f) {
     { Sculpt& s = f.part(MT_LEATHER, 2, .0044f, J_PELVIS); torso(s, b); s.grow = .0085f; s.block({0,1.002f,0}, {.3f,.021f,.3f}, .005f, .003f).keep(); }
     { Sculpt& s = f.part(MT_METAL, 5, .0030f, J_PELVIS); s.block({0,1.002f,.112f}, {.030f,.024f,.011f}, .007f); s.block({0,1.002f,.124f}, {.017f,.011f,.010f}, .003f, .002f).cut(6); }
     for (int q : {1, -1}) for (int i = 0; i < 3; i++) { static const float px[3] = {.080f,.137f,.108f}, pz[3] = {.098f,.012f,-.092f}, py[3] = {.45f,1.45f,2.45f}; Sculpt& s = f.part(MT_LEATHER, i == 1 ? 6 : 2, .0038f, J_PELVIS); V3 c{px[i]*q,.996f,pz[i]}, d{sinf(py[i])*q,0,cosf(py[i])}, t{0,py[i]*q,0}; s.block(c, {.028f,.032f,.016f}, .007f, .003f, t); s.block(c + V3{0,.017f,0} + d*.0045f, {.030f,.016f,.0155f}, .005f, .002f, t); s.block(c + V3{0,.006f,0} + d*.0205f, {.007f,.005f,.004f}, .002f, .002f, t); }
-    const float K = .925f; const V3 o{0,1.530f,-.010f}; auto move = [&](V3 p) { return o + (p - o) * K; };
-    for (Sculpt& s : f.parts) if (s.joint == J_HEAD) for (Prim& p : s.ps) { p.a = move(p.a); if (p.kind == Prim::Cone) p.b = move(p.b); else if (p.kind != Prim::Ring) p.b = p.b * K; p.ra *= K; p.rb *= K; p.k *= K; p.inv /= K * K; p.lo = move(p.lo); p.hi = move(p.hi); }
-    for (auto& t : f.turned) if (t.joint == J_HEAD) { t.c = move(t.c); for (Prof& p : t.pr) { p.r *= K; p.y *= K; } }
+    shrink(f);
+}
+void mothFeelers(Figure& f) {
+    for (int q : {1, -1}) { float o = float(q);
+        { Sculpt& s = f.part(MT_CLOTH, 7, .0026f, J_HEAD); s.care = .8f; s.loose = [](V3 p) { return .42f * smooth(1.765f, 1.900f, p.y); }; auto P = [&](float t) { return V3{(.050f + .014f*t + .066f*t*t)*o, 1.785f + .150f*t - .032f*t*t, .046f - .006f*t - .135f*t*t}; }; for (int i = 0; i < 6; i++) s.cone(P(i/6.f), P((i + 1)/6.f), .0060f - i*.0006f, .0054f - i*.0006f, .003f);
+          for (int i = 0; i < 14; i++) { float t = .20f + i * .056f; V3 c = P(t), d = norm(P(t + .02f) - c), n = norm(cross(d, {o * .9f,.15f,.35f})); float l = .040f * powf(sinf(PI * powf(t * .98f, .72f)), .8f) + .003f; for (int w = -1; w <= 1; w += 2) s.blade(c + (n * float(w) + d * .42f) * l * .5f, n * float(w) + d * .42f, d, {.0026f,l * .62f,.0052f}, .003f); } }
+    }
+    shrink(f);
+}
+void beetleFeelers(Figure& f) { // short, jointed and thicker at the tip
+    for (int q : {1, -1}) { float o = float(q); auto P = [&](float t) { return V3{(.050f + .050f*t + .030f*t*t)*o, 1.785f + .115f*t - .050f*t*t, .046f + .020f*t + .050f*t*t}; };
+        for (int i = 0; i < 9; i++) { Sculpt& s = f.part(MT_PAINT, i >= 6 ? 5 : 6, .0026f, J_HEAD); s.care = 1.2f; float t = i / 9.f; V3 a = P(t), b = P(t + .088f); float r = i < 6 ? .0068f - .0004f*i : .0062f + .0014f*(i - 6); s.cone(a, b, r * .82f, r, .002f); } }
+    shrink(f);
 }

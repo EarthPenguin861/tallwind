@@ -45,6 +45,7 @@ private:
     struct ThingDraw { int kind; M4 at; V3 light; float glow; }; std::vector<ThingDraw> things; GLuint pRoom = 0, pRoomD = 0, roomVao[PLACE_N] = {}, roomVbo[PLACE_N] = {}, thingVao = 0; int roomTime[PLACE_N]; void drawRoom(bool depth);
     struct BodyDraw { int kind; float skin[J_COUNT * 16]; Palette pal; V3 pos, sway, head; float headR = 0; };
     struct UiVtx { V2 p, uv; uint32_t c; }; struct UiCmd { int first, count; float clip[4]; bool clipped; };
+public: struct Mirror { V3 n; float d; }; std::vector<Mirror> mirrors; private: GLuint pTwin = 0; void drawTwins(); /* flat shiny surfaces near him, and the people in them */
     std::vector<BodyDraw> bodies; std::vector<Inst> insts; std::vector<FxVtx> fxA, fxG; std::vector<UiVtx> ui; std::vector<UiCmd> cmds;
     void programs(); GLuint pAo = 0, pAoB = 0, aoFbo[2] = {}, aoTex[2] = {}, depFbo = 0, depTex = 0; bool aoOk = true, aoTried = false; GLuint rawDepth = 0; float nearDeep = 520, nearWide = 68;
     GLuint oneFbo = 0, msFbo = 0, msCol = 0, msDep = 0, fbo = 0, tex = 0, bloomFbo[2] = {}, bloomTex[2] = {}, farFbo = 0, farTex = 0, nearFbo = 0, nearTex = 0;

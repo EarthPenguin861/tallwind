@@ -34,7 +34,7 @@ static void face(Figure& f, const Face& a, bool man) {
 }
 static uint32_t seed = 1; static float rnd() { seed = seed * 1664525u + 1013904223u; return (seed >> 8 & 0xffff) / 65535.f; } static float rnd(float a, float b) { return a + (b - a) * rnd(); }
 static void cap(Sculpt& s, const Face& a, float g, float line = 1.722f) { // scalp hair, cut to a hairline round the face and ears
-    if (HEAD) { s.body(HEAD, 16, g, .01f); s.egg({0,line - .092f,.112f}, {.0690f*a.w,.092f,.086f}, .008f).cut(); for (int q : {1, -1}) s.egg({.095f*q,1.640f,-.002f}, {.036f,.044f,.036f}, .006f).cut(); s.block({0,1.500f,0}, {.2f,.078f,.2f}, .004f, .012f, {-.20f,0,0}).cut(); s.block({0,1.580f,.125f}, {.2f,.1050f,.1180f}, .010f, .006f, {-.10f,0,0}).cut(); return; } // short at the temples, clear of the cheeks and jaw
+    if (HEAD) { s.body(HEAD, 16, g, .01f); s.egg({0,line - .092f,.112f}, {.0690f*a.w,.092f,.086f}, .008f).cut(); for (int q : {1, -1}) s.egg({.095f*q,1.640f,-.002f}, {.036f,.044f,.036f}, .006f).cut(); s.block({0,1.500f,0}, {.2f,.078f,.2f}, .004f, .012f, {-.20f,0,0}).cut(); s.block({0,1.569f,.1230f}, {.2f,.100f,.100f}, .010f, .010f, {.397f,0,0}).cut(); s.block({0,1.540f,.110f}, {.2f,.094f,.105f}, .006f, .006f).cut(); return; } // short at the temples, clear of the cheeks and jaw
     s.egg({0,1.697f,-.018f}, {.0745f*a.w + g,.088f*a.h + g,.0950f + g}, .02f); s.egg({0,1.640f,-.045f}, {.0640f*a.w + g*.7f,.062f,.058f + g*.7f}, .02f); s.egg({0,line - .092f,.100f}, {.0690f*a.w,.092f,.078f}, .008f).cut(); for (int q : {1, -1}) s.egg({.092f*a.w*q,1.645f,.004f}, {.026f,.036f,.026f}, .008f).cut(); s.block({0,1.545f,0}, {.2f,.035f,.2f}, .004f, .012f).cut();
 }
 static void bare(Figure& f, const Build& b, float size) {
@@ -65,9 +65,69 @@ static void tress(Sculpt& s, const Face& a, float h, float part, float yEnd, flo
 static std::function<float(V3)> sprung(float y0, float y1, float most) { return [=](V3 p) { return most * smooth(y0, y1, p.y); }; }                                     // loose toward the tips of long hair
 static std::function<float(V3)> tufts(float most) { const Human* h = HEAD; return [=](V3 p) { return h ? most * smooth(.008f, .028f, h->dist(p)) : 0; }; }                 // or toward the ends of short hair
 
+// A combed strand: leaves the scalp at d, arches over it toward go and tucks in again at its end, so the hair has body but no loose ropes.
+static void comb(Sculpt& s, const Face& a, V3 d, V3 go, float len, float vol, float r, int n, float k = .0065f) {
+    d = norm(d); V3 c = scalp(a, -.0040f, d); float w = r * .55f; for (int i = 0; i < n; i++) { float t = (i + 1) / float(n); V3 g = norm(go - d * dot(go, d)); d = norm(d + g * (len / n / .085f)); V3 e = scalp(a, -.0040f + (vol + .0040f) * powf(sinf(PI * std::min(.04f + .95f * t, .995f)), .75f), d); float v = r * (1 - .78f * t * t); s.cone(c, e, w, v, k); c = e; w = v; }
+}
+static Face alexFace() { Face a; a.w = .97f; return a; }
+static void lay(Sculpt& s, const Face& a, float line, V3 flow, float part, float len, float fat) { // short strands over the whole cap, starting at the hairline, so it never reads as a rubber cap
+    for (int i = 0; i < 620; i++) { float y = 1 - (i + .5f) / 620 * 1.02f, r = sqrtf(std::max(0.f, 1 - y*y)), h = i * 2.39996f; V3 d{sinf(h) * r, y, cosf(h) * r}, q = scalp(a, 0, d); auto in = [&](V3 c, V3 e) { V3 o{(q.x - c.x) / e.x, (q.y - c.y) / e.y, (q.z - c.z) / e.z}; return dot(o, o); };
+        float brow = in({0,line - .092f,.112f}, {.0690f*a.w,.092f,.086f}); if (brow < 1.06f || in({.095f * (q.x < 0 ? -1.f : 1.f),1.640f,-.002f}, {.038f,.048f,.038f}) < 1 || q.y < 1.668f) continue;
+        float edge = smooth(1.75f, 1.06f, brow); V3 way = norm(V3{flow.x + part * (d.x > 0 ? 1.f : -1.f) * .8f, flow.y - .55f * fabsf(d.x), flow.z} + V3{rnd(-.10f, .10f), 0, rnd(-.08f, .08f)}); comb(s, a, d, way, len * rnd(.8f, 1.15f) * mixf(1.f, .75f, edge), fat * mixf(.55f, .28f, edge), rnd(.0030f, .0042f), 5); }
+}
+void hairSwept(Figure& f) { // short sides, a parting on his left, the top combed over it
+    Face a = alexFace(); seed = 21; { Sculpt& s = f.part(MT_HAIR, 3, .0028f, J_HEAD); s.comb = .0007f; cap(s, a, .0038f, 1.744f); lay(s, a, 1.744f, {-.6f,-.10f,-.25f}, 0, .060f, .0060f); }
+    Sculpt& s = f.part(MT_HAIR, 3, .0024f, J_HEAD); s.care = 1.5f; s.comb = .0006f; s.loose = tufts(.22f);
+    for (int i = 0; i < 120; i++) { float t = (i + rnd()) / 120, z = mixf(.68f, -.78f, t), fr = smooth(.35f, 0, t); comb(s, a, {.40f + rnd(-.03f, .03f),.90f,z}, {-1.f,-.10f + .10f * fr,mixf(-.10f, .42f, fr) + rnd(-.05f, .05f)}, .118f + rnd(-.010f, .012f) - .030f * smooth(.6f, 1, t), .0105f + .0075f * fr + rnd(-.0012f, .0012f), rnd(.0050f, .0064f), 7); }
+    for (int i = 0; i < 46; i++) { float t = (i + rnd()) / 46, z = mixf(.60f, -.74f, t); comb(s, a, {.43f,.88f,z}, {1.f,-.75f,.06f}, .044f, .0050f, rnd(.0046f, .0058f), 4); }
+}
+void hairCrop(Figure& f) { // short all over, a little texture on top
+    Face a = alexFace(); seed = 22; { Sculpt& s = f.part(MT_HAIR, 3, .0028f, J_HEAD); s.comb = .0007f; cap(s, a, .0036f, 1.742f); lay(s, a, 1.742f, {0,-.10f,.55f}, .5f, .034f, .0050f); }
+    Sculpt& s = f.part(MT_HAIR, 3, .0024f, J_HEAD); s.care = 1.4f; s.comb = .0005f; s.loose = tufts(.10f);
+    for (int i = 0; i < 230; i++) { float y = 1 - (i + .5f) / 230 * .46f, r = sqrtf(std::max(0.f, 1 - y*y)), h = i * 2.39996f; V3 d{sinf(h) * r, y, cosf(h) * r}; if (d.z > .60f) continue; comb(s, a, d, {d.x * .35f + rnd(-.12f, .12f),-.10f,1.f}, rnd(.030f, .042f), rnd(.0052f, .0085f), rnd(.0046f, .0060f), 4); }
+}
+void hairBack(Figure& f) { // longer, pushed straight back, down to the collar
+    Face a = alexFace(); seed = 23; { Sculpt& s = f.part(MT_HAIR, 3, .0028f, J_HEAD); s.comb = .0007f; cap(s, a, .0055f, 1.748f); lay(s, a, 1.748f, {0,.05f,-1.f}, 0, .075f, .0080f); }
+    Sculpt& s = f.part(MT_HAIR, 3, .0025f, J_HEAD); s.care = 1.5f; s.comb = .0006f; s.loose = [](V3 p) { return .80f * smooth(1.660f, 1.560f, p.y) * smooth(-.02f, -.07f, p.z); };
+    for (int i = 0; i < 92; i++) { float x = ((i + rnd()) / 92 * 2 - 1) * .86f; comb(s, a, {x,.84f - x*x * .55f,.66f - fabsf(x) * .30f}, {x * .10f,.16f,-1.f}, .215f + rnd(-.012f, .012f), .0135f - .0050f * fabsf(x) + rnd(-.0012f, .0012f), rnd(.0050f, .0064f), 10); }
+    for (int i = 0; i < 60; i++) { float h = PI + ((i + rnd()) / 60 * 2 - 1) * 1.05f; tress(s, a, h, 0, 1.560f + rnd(-.010f, .010f), rnd(.0050f, .0064f), .0060f + rnd(0, .0015f)); }
+}
+void hairCurls(Figure& f) { // loose curls, close at the sides
+    Face a = alexFace(); seed = 24; { Sculpt& s = f.part(MT_HAIR, 3, .0028f, J_HEAD); s.comb = .0007f; cap(s, a, .0045f, 1.744f); lay(s, a, 1.744f, {0,-.10f,-.7f}, .4f, .030f, .0055f); }
+    Sculpt& s = f.part(MT_HAIR, 3, .0024f, J_HEAD); s.care = 1.5f; s.loose = tufts(.35f);
+for (int i = 0; i < 300; i++) { float y = 1 - (i + .5f) / 300 * .88f, r = sqrtf(std::max(0.f, 1 - y*y)), h = i * 2.39996f; V3 d{sinf(h) * r, y, cosf(h) * r}; if (d.z > .30f && y < .70f) continue; if (fabsf(d.x) > .70f && y < .26f && d.z > -.30f) continue; float full = smooth(.12f, .62f, y); V3 c0 = scalp(a, -.0020f, d), u = norm(cross(d, {0,1,.3f}), {1,0,0}), v = cross(d, u); float R = mixf(.0030f, .0066f, full) * rnd(.85f, 1.2f), ph = rnd(0, 6), turn = rnd() < .5f ? -1.f : 1.f, up = mixf(.0006f, .0019f, full); V3 c{}; for (int k = 0; k <= 9; k++) { float g = ph + turn * k * .85f; V3 e = c0 + u * (cosf(g) * R) + v * (sinf(g) * R) + d * (up * k); if (k) s.cone(c, e, .0044f - .0002f * k, .0042f - .0002f * k, .0030f); c = e; } }
+}
+void hairBuzz(Figure& f) { Face a = alexFace(); seed = 25; Sculpt& s = f.part(MT_HAIR, 3, .0026f, J_HEAD); s.comb = .0005f; cap(s, a, .0026f, 1.741f); }
+void hairAfro(Figure& f) { // round and full, made of small coils
+    Face a = alexFace(); seed = 26; { Sculpt& s = f.part(MT_HAIR, 3, .0028f, J_HEAD); cap(s, a, .0035f, 1.742f); lay(s, a, 1.742f, {0,.10f,-.7f}, .3f, .022f, .0060f); } Sculpt& s = f.part(MT_HAIR, 3, .0032f, J_HEAD); s.care = 1.2f; s.loose = tufts(.18f);
+    for (int l = 0; l < 3; l++) for (int i = 0; i < 380; i++) { float y = 1 - (i + .5f) / 380 * 1.22f, r = sqrtf(std::max(0.f, 1 - y*y)), h = i * 2.39996f + l; V3 d{sinf(h) * r, y, cosf(h) * r}; if (d.z > .28f && y < .60f + .10f * l) continue; if (fabsf(d.x) > .66f && y < .14f + .05f * l && d.z > -.36f) continue; float e = std::min({smooth(-.24f, .10f, y), d.z > .20f ? smooth(.58f, .86f, y) : 1.f}), w = rnd(.0095f, .0130f); s.egg(scalp(a, .002f + (l * .0135f + rnd(-.002f, .004f)) * mixf(.35f, 1.f, e), d), {w,w,w}, .0045f); }
+}
+void hairBraids(Figure& f) { // rows plaited close to the head, ending in short braids at the neck
+    Face a = alexFace(); seed = 27; { Sculpt& s = f.part(MT_HAIR, 3, .0028f, J_HEAD); s.comb = .0004f; cap(s, a, .0016f, 1.741f); }
+    Sculpt& s = f.part(MT_HAIR, 3, .0023f, J_HEAD); s.care = 1.5f; s.loose = [](V3 p) { return .75f * smooth(1.625f, 1.545f, p.y); };
+    for (int k = -5; k <= 5; k++) { float l = k * .205f; V3 c{}; int n = 0; for (float e = .80f + .30f * fabsf(l); e < 3.42f - .18f * fabsf(l); e += .046f, n++) { V3 d{sinf(l) + .08f * k / 4 * (e > 2 ? e - 2 : 0), cosf(l) * sinf(e), cosf(l) * cosf(e)}; c = scalp(a, .0022f, d); s.egg(c + V3{n & 1 ? .0022f : -.0022f,0,0}, {.0050f,.0046f,.0060f}, .0030f); }
+        for (float y = c.y - .007f; y > 1.538f + .006f * abs(k); y -= .0060f, n++) s.egg({c.x + (n & 1 ? .0022f : -.0022f), y, c.z - .004f - (c.y - y) * .16f}, {.0050f,.0062f,.0050f}, .0030f); }
+}
+static void gathered(Figure& f, const Face& a, V3 to) { // combed back from the hairline to one point
+    { Sculpt& s = f.part(MT_HAIR, 3, .0028f, J_HEAD); s.comb = .0007f; cap(s, a, .0040f, 1.746f); } Sculpt& s = f.part(MT_HAIR, 3, .0025f, J_HEAD); s.care = 1.4f; s.comb = .0006f; to = norm(to);
+    for (int i = 0; i < 130; i++) { float h = (i + rnd()) / 130 * 2 * PI, e = fabsf(wrapPi(h)) < .95f ? .74f : fabsf(wrapPi(h)) < 1.9f ? .42f : -.10f; V3 d = norm(V3{sinf(h) * cosf(e), sinf(e), cosf(h) * cosf(e)}); float g = acosf(clampf(dot(d, to), -1, 1)); V3 c = scalp(a, -.0040f, d); int n = 8; for (int k = 1; k <= n; k++) { float t = k / float(n); V3 q = norm(d * (sinf((1 - t) * g) / std::max(sinf(g), .05f)) + to * (sinf(t * g) / std::max(sinf(g), .05f))); V3 e2 = scalp(a, -.0040f + .0085f * smooth(0, .4f, t), q); s.cone(c, e2, .0044f, .0044f, .0060f); c = e2; } }
+}
+void hairBun(Figure& f) {
+    Face a = alexFace(); seed = 28; const V3 to = norm(V3{0,.52f,-.85f}); gathered(f, a, to); V3 c = scalp(a, .024f, to), u{1,0,0}, v = norm(cross(to, u)); Sculpt& s = f.part(MT_HAIR, 3, .0025f, J_HEAD); s.care = 1.4f; s.comb = .0006f; s.egg(c, {.021f,.021f,.021f}, .006f);
+    for (int r = 0; r < 3; r++) for (int i = 0; i < 26; i++) { auto at = [&](float g) { return c + to * (.013f - r * .012f) + (u * cosf(g) + v * sinf(g)) * (.017f + .006f * r - .004f * (r == 2)); }; float g = i / 26.f * 2 * PI; s.cone(at(g), at(g + 2 * PI / 26), .0068f + .0012f * sinf(g * 3 + r), .0068f + .0012f * sinf((g + 2 * PI / 26) * 3 + r), .004f); }
+}
+void hairTail(Figure& f) {
+    Face a = alexFace(); seed = 29; const V3 to = norm(V3{0,.34f,-.94f}); gathered(f, a, to); V3 c = scalp(a, .010f, to); { Sculpt& s = f.part(MT_CLOTH, 6, .0026f, J_HEAD); s.cone(c - to * .004f, c + to * .008f, .0125f, .0125f, .002f); }
+    Sculpt& s = f.part(MT_HAIR, 3, .0025f, J_HEAD); s.care = 1.4f; s.comb = .0006f; float top = c.y; s.loose = [top](V3 p) { return .95f * smooth(top - .005f, top - .13f, p.y); };
+    for (int i = 0; i < 46; i++) { float h = i * 2.39996f, r = sqrtf((i + .5f) / 46); V3 b = c + V3{sinf(h) * r * .010f, cosf(h) * r * .010f, 0}; float L = rnd(.135f, .170f); for (int k = 0; k < 8; k++) { float t = (k + 1) / 8.f, w = sinf(PI * std::min(1.f, .15f + t * .85f)); V3 e = c + to * (.012f + .030f * sinf(std::min(t * 2.4f, PI / 2))) + V3{sinf(h) * r * (.010f + .012f * w), -L * t * t * .55f - L * t * .45f, cosf(h) * r * (.006f + .008f * w)}; s.cone(b, e, .0054f * (1 - .5f * t * t), .0050f * (1 - .5f * t * t), .0060f); b = e; } }
+}
+void hairLong(Figure& f) { // to the shoulders, parted off centre
+    Face a = alexFace(); seed = 30; { Sculpt& s = f.part(MT_HAIR, 3, .0028f, J_HEAD); s.comb = .0007f; cap(s, a, .0050f, 1.746f); lay(s, a, 1.746f, {0,-.35f,-.30f}, 1.f, .075f, .0070f); lay(s, a, 1.746f, {0,.05f,-1.f}, 0, .070f, .0060f); lay(s, a, 1.746f, {0,.05f,-1.f}, 0, .070f, .0060f); }
+    Sculpt& s = f.part(MT_HAIR, 3, .0026f, J_HEAD); s.care = 1.4f; s.comb = .0006f; s.loose = [](V3 p) { return .85f * smooth(1.650f, 1.490f, p.y); };
+    for (int i = 0; i < 130; i++) { float h = .98f + (i + rnd()) / 130 * (2 * PI - 1.96f); tress(s, a, h, .20f, 1.488f + rnd(-.012f, .012f), rnd(.0052f, .0066f), .0030f + rnd(0, .0020f)); }
+}
 void alex(Figure& f) {
     Build b; b.wide = .99f; b.waist = .94f; b.arms = .96f; b.muscle = .7f; Face a; a.w = .97f; a.jaw = .96f; a.stubble = .10f; a.nose = 1.04f; face(f, a, true); seed = 5;
-    { Sculpt& s = f.part(MT_HAIR, 3, .0025f, J_HEAD); s.care = 1.4f; s.comb = .0012f; cap(s, a, .0045f, 1.738f); s.loose = tufts(.55f); for (int i = 0; i < 210; i++) { float h = rnd(-PI, PI), y = rnd(.42f, 1.f), r = sqrtf(1 - y*y); V3 d{sinf(h) * r, y, cosf(h) * r}; if (d.z > .55f) continue; lock(s, a, d, {rnd(-.2f, .75f) + d.x * .8f, -.55f, 1.f}, rnd(.050f, .080f), .010f, rnd(.014f, .026f), rnd(.0055f, .0082f), 5, .003f); } for (int i = 0; i < 25; i++) { float x = (i - 12) * .075f; lock(s, a, {x * .9f,.92f,.42f}, {x * .5f + .22f,-.62f,1.f}, rnd(.046f, .066f), .011f, rnd(.012f, .019f), .0066f, 5, .003f); } }                       // it has never met a comb
     bare(f, b, .97f); shirt(f, MT_CLOTH, 5, b, .0040f); Coat c; c.open = .046f; c.hem = .925f; c.ease = .0120f; coat(f, MT_CLOTH, 0, b, c); hoodDown(f, MT_CLOTH, 0); legs(f, MT_DENIM, 1, b, .0070f, .075f, .056f); shoes(f, MT_LEATHER, 2, 7, 1.0f);
     for (int q : {1, -1}) { { Sculpt& s = f.part(MT_CLOTH, 7, .0024f, J_CHEST); s.care = 1.5f; s.cone({.034f*q,1.440f,.104f}, {.040f*q,1.330f,.140f}, .0026f, .0026f, .001f); s.egg({.040f*q,1.326f,.141f}, {.004f,.009f,.004f}, .002f); } { Sculpt& s = f.part(MT_METAL, 7, .0030f); coatBody(s, b, c); s.grow = c.ease + .0012f; s.block({(c.open + .0045f)*q,1.17f,.14f}, {.0040f,.235f,.10f}, .001f, .002f).keep(); } }                                 // cords and zip
 }
@@ -118,6 +178,10 @@ void voss(Figure& f) {
     Build b; b.wide = 1.02f; b.waist = .97f; b.muscle = .5f; Face a; a.w = .95f; a.h = 1.03f; a.jaw = 1.0f; a.chin = 1.1f; a.nose = 1.10f; a.lips = .72f; a.age = .7f; a.cheek = .88f; a.brow = 1.15f; a.eye = .88f; face(f, a, true); seed = 41;
     { Sculpt& s = f.part(MT_HAIR, 3, .0032f, J_HEAD); s.care = 1.3f; s.comb = .0016f; cap(s, a, .0045f, 1.750f); s.loose = tufts(.25f); for (int i = 0; i < 49; i++) { float x = (i - 24) * .033f; lock(s, a, {x,.80f - x*x * .5f,.62f}, {x * .1f,.12f,-1.f}, .205f, .0090f, rnd(.0085f, .0115f), .0060f, 9, .003f); } }                                                                                                           // swept back
     bare(f, b, .98f); suitJacket(f, b); legs(f, MT_CLOTH, 1, b, .0070f, .070f, .050f, .0014f); shoes(f, MT_LEATHER, 2, 6, .98f); { Sculpt& s = f.part(MT_CLOTH, 5, .0028f, J_CHEST); s.block({.086f,1.352f,.122f}, {.020f,.010f,.006f}, .002f, .002f, {-.05f,.35f,.05f}); }
+}
+void alexFormal(Figure& f) { // the interview suit
+    Build b; b.wide = .99f; b.waist = .94f; b.arms = .96f; b.muscle = .7f; Face a; a.w = .97f; a.jaw = .96f; a.stubble = .10f; a.nose = 1.04f; face(f, a, true); seed = 6;
+    bare(f, b, .97f); suitJacket(f, b); legs(f, MT_CLOTH, 1, b, .0070f, .070f, .050f, .0014f); shoes(f, MT_LEATHER, 2, 6, 1.0f);
 }
 void man(Figure& f) {
     Build b; b.waist = 1.02f; b.belly = .010f; Face a; a.stubble = .07f; face(f, a, true); { Sculpt& s = f.part(MT_HAIR, 3, .0036f, J_HEAD); s.comb = .0016f; cap(s, a, .0050f, 1.742f); s.loose = tufts(.35f); for (int i = 0; i < 41; i++) { float z = .66f - i * .034f; lock(s, a, {.34f,.94f,z}, {-1.f,-.18f,.30f}, .098f, .0115f, .0125f + .001f * (i % 3), .0082f, 6, .005f); } for (int i = 0; i < 9; i++) { float z = .50f - i * .10f; lock(s, a, {.40f,.92f,z}, {1.f,-.5f,.10f}, .046f, .0110f, .0095f, .0100f, 3, .006f); } }

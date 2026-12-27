@@ -14,6 +14,7 @@ struct City {
     std::vector<Box> boxes;
     std::vector<Vtx> verts; std::vector<uint32_t> idx; std::vector<Chunk> chunks;
     std::vector<Lot> lots;
+    std::vector<V3> lampHeads;                      // what a thread can go over down in the street
     std::vector<V3> perches;                        // clear standing spots on roofs
     V3 spireRoof; std::vector<V3> landmarks;
     void build(); int addBox(V3 lo, V3 hi) { solid(lo, hi, false); return int(boxes.size()) - 1; }
