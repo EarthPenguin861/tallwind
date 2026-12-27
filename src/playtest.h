@@ -70,4 +70,9 @@ static const char* picture(int i) { // the same view on both machines
     if (i == 8) for (int k = 0; k < 72 && p.move != Move::Line; k++) { int spot = k / 8; V3 at{PITCH * (spot % 3 - 1) + PITCH * .5f, 0, PITCH * (spot / 3 - 4) + PITCH * .5f}; at.y = city.floorAt(at + V3{0, 400, 0}); if (at.y < 6) continue; quiet(); game.zipLines.clear(); game.reset(at); game.camYaw = p.yaw = k % 8 * PI / 4; game.camPitch = .1f; run(14); Pad q; q.y = true; if (game.lineReady() && len(flat(game.zipSpot - at)) > 30) { run(2, q); run(50); } }
     if (i == 5) { game.enterRoom(PL_RECORDS); run(30); } if (i == 6) { game.enterRoom(PL_LAB); run(30); } game.toastT = 0; return name[i];
 }
+static void tune(const Say& say, double (*clock)(), int frames = 26) { // what each effect costs on this machine: fixed picture size, waiting for the chip after every frame
+    const float res = gfx.res; gfx.res = .70f; static const char* what[][2] = {{"", "everything"}, {"a", "no corner shading"}, {"m", "no smoothed edges"}, {"p", "plain shadow edges"}, {"n", "no near shadows"}, {"b", "no normal maps"}, {"k", "no 3D noise"}, {"f", "no fine noise"}, {"t", "one texture copy"}, {"r", "no mirror"}, {"h", "simpler people"}, {"apbkrt", "all new effects off"}, {"", "everything again"}};
+    for (auto& w : what) { gfx.setSkip(w[0]); std::string line = fmt("tune %-20s", w[1]); for (int spot : {0, 2, 3, 5}) { picture(spot); std::vector<double> t; for (int i = 0; i < frames; i++) { double a = clock(); game.draw(); gfx.flush(); if (i >= frames / 3) t.push_back((clock() - a) * 1000); } std::sort(t.begin(), t.end()); line += fmt("  %s %5.1f", picture(spot), t[t.size() / 2]); } say(line + " ms"); }
+    gfx.res = res;
+}
 }

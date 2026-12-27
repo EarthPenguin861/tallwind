@@ -9,7 +9,11 @@ vec3 skyc(vec3 d){float h=max(d.y,0.);vec3 c=mix(uHor,uZen,1.-exp(-h*3.4));float
 vec3 around(vec3 r,float soft){vec3 g=uHor*.16+uAmb*.10;vec3 c=mix(g,mix(uHor,uZen,1.-exp(-max(r.y,0.)*2.6)),smoothstep(-soft,soft+.04,r.y));return c;}
 // What a shiny thing mirrors in the city: sky, a skyline with rows of windows, the street. The rougher, the more it melts together.
 float h1(float n){return fract(sin(n*12.9898)*43758.547);}
-vec3 mirror(vec3 r,vec3 p,float rough){float a=atan(r.x,r.z)*3.2+floor(p.x*.024)+floor(p.z*.024)*.7,id=floor(a),f=fract(a),h=.12+.50*h1(id),h2=.12+.50*h1(id+1.);h=mix(h,h2,smoothstep(1.-rough*.8-.02,1.,f));float e=.012+rough*.42;
+vec3 mirror(vec3 r,vec3 p,float rough){
+#ifdef NOMIRROR
+ return around(r,.25);
+#endif
+ float a=atan(r.x,r.z)*3.2+floor(p.x*.024)+floor(p.z*.024)*.7,id=floor(a),f=fract(a),h=.12+.50*h1(id),h2=.12+.50*h1(id+1.);h=mix(h,h2,smoothstep(1.-rough*.8-.02,1.,f));float e=.012+rough*.42;
  vec3 sky=mix(uHor,uZen,1.-exp(-max(r.y,0.)*2.6))+uSunCol*(pow(max(dot(r,uSun),0.),mix(60.,6.,rough))*mix(.55,.14,rough)),wall=mix(uHor*.20+uAmb*.16,uHor*.34+uAmb*.10,h1(id+7.));
  float win=step(.35,fract(a*6.))*step(.42,fract(r.y*22.));wall*=mix(1.+.75*(win-.4),1.,smoothstep(.02,.25,rough));wall+=vec3(1.,.70,.36)*win*step(.55,h1(floor(a*6.)+floor(r.y*22.)*31.))*uLights*.35*(1.-rough);
  vec3 c=mix(wall,sky,smoothstep(h-e,h+e,r.y));return mix(uHor*.11+uAmb*.09,c,smoothstep(-.03-e,.02+e*.5,r.y));}
@@ -17,7 +21,7 @@ float shade(vec3 p,vec3 n){vec3 q=(uNear*vec4(p+n*.045,1.)).xyz*.5+.5;vec2 e=abs
  if(m>.42){vec3 r=(uFar*vec4(p+n*.7,1.)).xyz*.5+.5;f=texture(uFarT,vec3(r.xy,r.z-.0006));}
  if(m<.5){float k=1.;
 vec2 o=vec2(.055,.032)/uPen.y;
-#ifdef WALL
+#if defined(WALL)||defined(NOPEN)
  k=(texture(uNearT,vec3(q.xy+o,q.z-.0009))+texture(uNearT,vec3(q.xy-o,q.z-.0009)))*.5;
 #else
  if(m<.36){ // how far away is whatever blocks the sun? The further, the softer the edge.
@@ -33,17 +37,33 @@ vec4 tone(vec3 c){c*=uExp;c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);return vec4(sqrt
 // Layered noise. Scales and angles that never line up, so the sum has no visible repeat. All are centred on 0.
 const mat2 T1=mat2(.8,.6,-.6,.8),T2=mat2(.3846,.9231,-.9231,.3846);
 vec2 patches(vec2 p){vec2 a=texture(uNoise,T1*p*.0213).rg,b=texture(uNoise,T2*p*.00871+.37).rg;return vec2(a.r*.55+b.g*.45,a.g*.5+b.r*.5)-.5;}
-float fine(vec2 p){return texture(uNoise,T2*p*.271).r*.5+texture(uNoise,T1*p*1.37).g*.5-.5;}
+float fine(vec2 p){
+#ifdef NOFINE
+ return 0.;
+#endif
+ return texture(uNoise,T2*p*.271).r*.5+texture(uNoise,T1*p*1.37).g*.5-.5;}
 vec3 mottle(vec3 c,vec2 big,float g,float k){return c*max(1.+k*(big.x*.62+g*.46),.2)*(1.+k*big.y*vec3(.16,.01,-.17));}
-vec3 mottle3(vec3 c,vec3 p,float k){vec3 q=vec3(dot(p,vec3(.80,.36,.48)),dot(p,vec3(-.60,.48,.64)),dot(p,vec3(0.,-.80,.60)));
+vec3 mottle3(vec3 c,vec3 p,float k){
+#ifdef NOGRAIN
+ return c;
+#endif
+ vec3 q=vec3(dot(p,vec3(.80,.36,.48)),dot(p,vec3(-.60,.48,.64)),dot(p,vec3(0.,-.80,.60)));
  vec4 a=texture(uGrain,q*.293),b=texture(uGrain,q.zxy*.107+.41);float g=texture(uGrain,q.yzx*2.13).b*.55+texture(uGrain,q*7.7).b*.45-.5;return mottle(c,vec2(a.b*.5+b.b*.5,b.b-a.b*.5+.25)-.5,g,k);}
 // A tiling texture without the repeat: two copies, each moved by whole bricks or slabs so the joints still meet, fading into each other.
 vec4 twin(vec2 u,float k,float n,out float w){n*=9.;float e=floor(n*.5+.5)*2.,o=floor(n*.5)*2.+1.;w=smoothstep(.30,.70,abs(n-e));
  return vec4(u+floor(fract(e*vec2(.3819,.6180)+.1)*k)/k,u+floor(fract(o*vec2(.7548,.5698)+.3)*k)/k);}
-vec4 surf(vec2 u,float l,float n){float w;vec4 q=twin(u,l==3.?4.:8.,n,w);return mix(texture(uSurf,vec3(q.xy,l)),texture(uSurf,vec3(q.zw,l)),w);}
+vec4 surf(vec2 u,float l,float n){
+#ifdef NOTWIN
+ return texture(uSurf,vec3(u,l));
+#endif
+ float w;vec4 q=twin(u,l==3.?4.:8.,n,w);return mix(texture(uSurf,vec3(q.xy,l)),texture(uSurf,vec3(q.zw,l)),w);}
 // Normal map: 0 stone, 1 asphalt. xy is the slope along the surface, z how open it is (0 deep in a crack).
 // Worn patches show their cracks in full, the rest only faintly.
-vec3 relief(vec2 u,float l,vec2 big){float n=big.y+.5,k=smoothstep(.02,.17,big.x*.6-big.y*.8),w;vec4 q=twin(u,8.,n,w);vec3 t=mix(texture(uNrm,vec3(q.xy,l)).rgb,texture(uNrm,vec3(q.zw,l)).rgb,w);return vec3((t.xy*2.-1.)*mix(.38,1.,k),mix(1.,t.z,.18+.82*k));}
+vec3 relief(vec2 u,float l,vec2 big){
+#ifdef NOBUMP
+ return vec3(0.,0.,1.);
+#endif
+ float n=big.y+.5,k=smoothstep(.02,.17,big.x*.6-big.y*.8),w;vec4 q=twin(u,8.,n,w);vec3 t=mix(texture(uNrm,vec3(q.xy,l)).rgb,texture(uNrm,vec3(q.zw,l)).rgb,w);return vec3((t.xy*2.-1.)*mix(.38,1.,k),mix(1.,t.z,.18+.82*k));}
 float h21(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 )";
 static const char* CITY_V = R"(

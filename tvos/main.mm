@@ -80,6 +80,7 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
 }
 - (void)selfTest {
     float voice = gVoiceVol, sfxs = gSfxVol, tune = gMusicVol; gVoiceVol = gSfxVol = gMusicVol = 0; remove([testDir() stringByAppendingPathComponent:@"report.txt"].UTF8String); testSay(playtest::fmt("start %dx%d %s", _w, _h, (const char *)glGetString(GL_RENDERER)));
+    if ([NSProcessInfo.processInfo.arguments containsObject:@"-tune"]) { playtest::tune(testSay, [] { return CACurrentMediaTime(); }); testSay("finished"); _exit(0); }
     float res = gfx.res; gfx.res = 1; std::vector<uint8_t> px(size_t(_w) * _h * 4);
     for (int i = 0; i < playtest::PICS; i++) { std::string n = playtest::picture(i); game.draw(); glBindFramebuffer(GL_FRAMEBUFFER, _fb); glReadPixels(0, 0, _w, _h, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); GLenum e = glGetError(); if (FILE *f = fopen([testDir() stringByAppendingPathComponent:[NSString stringWithFormat:@"%s.ppm", n.c_str()]].UTF8String, "wb")) { fprintf(f, "P6\n%d %d\n255\n", _w, _h); std::vector<uint8_t> row(size_t(_w) * 3); for (int y = _h - 1; y >= 0; y--) { for (int x = 0; x < _w; x++) memcpy(&row[x * 3], &px[(size_t(y) * _w + x) * 4], 3); fwrite(row.data(), 1, row.size(), f); } fclose(f); } testSay(playtest::fmt("picture %s, GL error %x", n.c_str(), e)); }
     gfx.res = res; gBusy = true; NSTimeInterval began = NSDate.timeIntervalSinceReferenceDate;

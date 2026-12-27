@@ -10,12 +10,9 @@ const TimeOfDay TIMES[4] = {
     {"Sunset",    {-.80f,.20f,.56f}, {2.7f,1.22f,.50f}, {.11f,.13f,.29f}, {.92f,.47f,.28f}, {.33f,.28f,.38f}, .0014f, .55f, .88f},
     {"Night",     {.50f,.62f,-.60f}, {.24f,.33f,.52f},  {.008f,.011f,.036f},{.040f,.052f,.105f},{.060f,.074f,.135f}, .0013f, 1, 1.9f},
 };
+static std::string gSkip = getenv("TW_SKIP") ? getenv("TW_SKIP") : "";
 static bool skip(char c) {
-#ifdef __APPLE__
-    (void)c; return false;
-#else
-    static const char* s = getenv("TW_SKIP"); return s && strchr(s, c); // benchmark switches
-#endif
+    return gSkip.find(c) != std::string::npos; // benchmark switches
 }
 static GLuint compile(const std::string& vs, const std::string& fs) {
     GLuint p = glCreateProgram();
@@ -49,12 +46,20 @@ static void colorTarget(int w, int h, GLuint& fbo, GLuint& tex) {
     tex = texture(w, h, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, nullptr, GL_LINEAR, GL_CLAMP_TO_EDGE);
     glGenFramebuffers(1, &fbo); glBindFramebuffer(GL_FRAMEBUFFER, fbo); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
 }
+void Renderer::programs() { // everything that is lit; the switches leave out one effect each, to measure it
+    std::string L; for (auto& o : {std::pair<char, const char*>{'p', "NOPEN"}, {'b', "NOBUMP"}, {'k', "NOGRAIN"}, {'r', "NOMIRROR"}, {'t', "NOTWIN"}, {'f', "NOFINE"}}) if (skip(o.first)) L += std::string("#define ") + o.second + "\n"; L += GL_LIT;
+    pWall = compile(CITY_V, "#define WALL\n" + L + CITY_F); pCity = compile(CITY_V, L + CITY_F); pBody = compile(BODY_V, L + BODY_F); pCar = compile(CAR_V, L + BODY_F); pWater = compile(WATER_V, L + WATER_F); pSky = compile(FULL_V, L + SKY_F); pRoom = compile(ROOM_V, L + ROOM_F);
+}
+void Renderer::setSkip(const char* s) {
+    for (GLuint p : {pWall, pCity, pBody, pCar, pWater, pSky, pRoom}) glDeleteProgram(p); gSkip = s; programs();
+    GLint ms = 0; glGetIntegerv(GL_MAX_SAMPLES, &ms); ms = std::min(ms, skip('m') ? 0 : 4); glBindRenderbuffer(GL_RENDERBUFFER, msCol); glRenderbufferStorageMultisample(GL_RENDERBUFFER, ms, GL_RGBA8, w, h); glBindRenderbuffer(GL_RENDERBUFFER, msDep); glRenderbufferStorageMultisample(GL_RENDERBUFFER, ms, GL_DEPTH_COMPONENT24, w, h);
+}
+void Renderer::flush() { glFinish(); }
 bool Renderer::init(int ow, int oh, float scale) {
     outW = ow; outH = oh; w = int(ow * scale) & ~7; h = int(oh * scale) & ~7;
-    std::string L = GL_LIT;
-    pWall = compile(CITY_V, "#define WALL\n" + L + CITY_F); pCity = compile(CITY_V, L + CITY_F); pCityD = compile(DEPTH_V, DEPTH_F); pBody = compile(BODY_V, L + BODY_F); pBodyD = compile(BODYD_V, DEPTH_F);
-    pCar = compile(CAR_V, L + BODY_F); pCarD = compile(CARD_V, DEPTH_F); pWater = compile(WATER_V, L + WATER_F); pSky = compile(FULL_V, L + SKY_F);
-    pFx = compile(FX_V, FX_F); pUi = compile(UI_V, UI_F); pPost = compile(FULL_V, POST_F); pRoom = compile(ROOM_V, L + ROOM_F); pRoomD = compile(ROOMD_V, DEPTH_F); for (int& t : roomTime) t = -1; pDown = compile(FULL_V, DOWN_F); pBlur = compile(FULL_V, BLUR_F);
+    programs(); pCityD = compile(DEPTH_V, DEPTH_F); pBodyD = compile(BODYD_V, DEPTH_F);
+    pCarD = compile(CARD_V, DEPTH_F);
+    pFx = compile(FX_V, FX_F); pUi = compile(UI_V, UI_F); pPost = compile(FULL_V, POST_F); pRoomD = compile(ROOMD_V, DEPTH_F); for (int& t : roomTime) t = -1; pDown = compile(FULL_V, DOWN_F); pBlur = compile(FULL_V, BLUR_F);
     { // tiling fractal noise in two channels
         const int N = 256; std::vector<uint8_t> px(N * N * 2); Rng g{77};
         for (int ch = 0; ch < 2; ch++) {
@@ -137,7 +142,7 @@ void Renderer::drawBodies(GLuint p, bool depth, bool main) {
     for (const BodyDraw& d : bodies) {
         if (!visible(d.pos - V3{2,1,2}, d.pos + V3{2,4,2}, depth && !main ? nearVp : cam.vp)) continue;
         if (!depth && d.kind < BODY_DRONE) { V3 q = cam.eye - d.pos; if (hypotf(q.x, q.z) < .55f && q.y > -.3f && q.y < 2.3f) continue; } // nobody is seen from the inside
-        float far = len(d.pos + V3{0,1,0} - cam.eye) * cam.fov; int l = depth ? 2 : far < (d.kind == BODY_HERO ? 5.f : closeUp) ? 0 : far < 17 ? 1 : 2; if (!bodyN[d.kind][l]) continue; if (d.kind * LEVELS + l != last) glBindVertexArray(bodyVao[d.kind][l]); last = d.kind * LEVELS + l;
+        float far = len(d.pos + V3{0,1,0} - cam.eye) * cam.fov; int l = depth ? 2 : far < (d.kind == BODY_HERO ? 5.f : closeUp) ? 0 : far < 17 ? 1 : 2; if (skip('h')) l = std::max(l, 1); if (!bodyN[d.kind][l]) continue; if (d.kind * LEVELS + l != last) glBindVertexArray(bodyVao[d.kind][l]); last = d.kind * LEVELS + l;
         glUniformMatrix4fv(b, d.kind >= BODY_DRONE ? 1 : J_COUNT, GL_FALSE, d.skin); glUniform3f(sw, d.sway.x, d.sway.y, d.sway.z); glUniform4f(hd, d.head.x, d.head.y, d.head.z, d.headR); if (!depth) { glUniform3fv(pal, 8, &d.pal.c[0].x); glUniform1f(gl, d.pal.glow); }
         glDrawElements(GL_TRIANGLES, bodyN[d.kind][l], GL_UNSIGNED_SHORT, nullptr); drawCalls++;
     }
