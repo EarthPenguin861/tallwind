@@ -57,7 +57,7 @@ void Game::shakeLoad(float k) { if (loadOn && k > 0) { strain += k; if (k > .08f
 // ---- Sentries who have not noticed anything yet
 bool Game::calmFoe(Foe& f, float dt) {
     if (f.hp < f.maxHp || f.stun > 0 || f.tied > 0) f.alert = 1;
-    V3 to = p.pos - f.pos, eye = yawDir(f.yaw); float d = len(flat(to)); const Sight look = sightOn(f); f.eye += (look.far - f.eye) * damp(10, dt); const bool close = d < 2.0f && fabsf(to.y) < 2 && len(flat(p.vel)) > 5, seesHim = close || (d < f.eye && fabsf(to.y) < 6 && dot(norm(flat(to)), eye) > .84f && city.sees(f.pos + V3{0,1.55f,0}, p.pos + V3{0, p.crouch ? .75f : 1.1f, 0})); // down low, anything waist-high hides him
+    V3 to = p.pos - f.pos, eye = yawDir(f.yaw); float d = len(flat(to)); const Sight look = sightOn(f); f.eye += (look.far - f.eye) * damp(10, dt); const bool close = d < 2.0f && fabsf(to.y) < 2 && len(flat(p.vel)) > 5, seesHim = close || (d < f.eye && fabsf(to.y) < 6 && dot(norm(flat(to)), eye) > .84f && city.sees(f.pos + V3{0,1.55f,0}, p.pos + V3{0, p.crouch && !noHide ? .75f : 1.1f, 0})); // down low, anything waist-high hides him
     f.alert = seesHim ? f.alert + dt * (d < look.near ? look.fast : look.slow) : std::max(0.f, f.alert - dt * .4f);
     if (f.alert >= 1) { for (Foe& o : foes) if (o.calm) { o.calm = false; o.alert = 0; o.cool = .6f + .3f * float(&o - &foes[0]); } sfx(S_WARN, .9f, .8f); if (inStage(ST_SNEAK)) { objective = "They saw you. Deal with them"; hasGoal = false; goal = p.pos; lines.clear(); say("Sentry", "There! By the door!"); } return false; }
     V3 aim = f.leg ? f.home : f.beat, go = flat(aim - f.pos); float l = len(go); Rig& r = f.rig; float v = 0; f.vel = {};

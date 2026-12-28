@@ -155,16 +155,17 @@ void Game::playerInput(float dt) {
     if (onG || p.move != Move::Air) p.hopped = false;
     if (jump && onG && (noPower || suitOff || (inRoom >= 0 && alive() == 0))) { p.vel.y = inRoom >= 0 ? 3.9f : suitOff ? 6.6f : 5.6f; p.move = Move::Air; p.airT = p.stateT = 0; p.coyote = p.jumpT = 0; p.hopped = true; p.released = false; sfx(S_JUMP, .5f, 1.15f); return; } // an ordinary hop
     if (noPower) return; if (inRoom >= 0 && alive() == 0) return;
-    if (suitOff) { if (atk) attack(); return; } // the spools are in the suit: legs and fists only
-    if (hit(&Pad::l1) && !(p.focusBar >= 100 && pickFoe(14, -1) >= 0) && p.focusBar >= 35 && p.hp < p.maxHp) { p.focusBar -= 35; p.hp = std::min(p.maxHp, p.hp + 40); sfx(S_PICK, .7f, .8f); burst(p.pos + V3{0,1,0}, 18, {.45f,.85f,.65f}, 3, .12f, .7f, true, -2); }
+    if (suitOff && !(dodge && onG)) { if (atk) attack(); return; } // the spools are in the suit: legs, fists and a dodge
+    if (hit(&Pad::l1) && !suitOff && !(p.focusBar >= 100 && pickFoe(14, -1) >= 0) && p.focusBar >= 35 && p.hp < p.maxHp) { p.focusBar -= 35; p.hp = std::min(p.maxHp, p.hp + 40); sfx(S_PICK, .7f, .8f); burst(p.pos + V3{0,1,0}, 18, {.45f,.85f,.65f}, 3, .12f, .7f, true, -2); }
     if (dodge && p.move != Move::Dodge && p.move != Move::Swing && p.move != Move::Wall && p.move != Move::Zip && p.move != Move::Line) {
         if (onG || p.airT < .5f || pickFoe(12, -1) >= 0) { p.dodgeDir = len(w) > .2f ? norm(w) : -yawDir(p.yaw); bool perfect = false;
             for (Foe& f : foes) if (!f.dead && f.act == 1 && len(f.pos - p.pos) < 6 && f.t > .18f) perfect = true;
             for (Shot& s : shots) if (!s.wave && len(s.p - p.pos) < 7) perfect = true;
-            p.move = Move::Dodge; p.stateT = 0; p.invuln = .42f; p.vel = p.dodgeDir * 13 + V3{0, onG ? 2.5f : 3.f, 0}; sfx(S_WHOOSH, .7f, 1.2f);
+            p.move = Move::Dodge; p.stateT = 0; p.invuln = suitOff ? .34f : .42f; p.vel = p.dodgeDir * (suitOff ? 10.f : 13.f) + V3{0, suitOff ? 2.f : onG ? 2.5f : 3.f, 0}; sfx(S_WHOOSH, .7f, 1.2f);
             if (perfect) { slow = .9f; p.focusBar = std::min(100.f, p.focusBar + 12); sfx(S_WARN, .4f, .6f); }
             return; }
     }
+    if (suitOff) return;
     if (atk) { attack(); return; }
     if (pad.remote && atk && p.combo >= 2) { int k = dazed(3.2f); if (k >= 0 && foes[size_t(k)].hp < foes[size_t(k)].maxHp * .45f && stringUp(k)) return; }
     if (hit(&Pad::y) && use == U_NONE && !(onG && cur < 0 && tut >= 4 && nearestAct(2.6f) >= 0)) { yank(); return; }

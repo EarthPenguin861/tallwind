@@ -27,10 +27,10 @@ void Game::toggleCrouch() {
 
 // ---- What a calm guard makes of him. The number for "far" is also how far the light on the ground reaches.
 Sight Game::sightOn(const Foe& f) const {
-    if (!suitOff) return p.crouch ? Sight{9, 3.5f, .42f, 1.1f} : Sight{15, 6, .95f, 2.0f};
+    const bool low = p.crouch && !noHide; if (!suitOff) return low ? Sight{9, 3.5f, .42f, 1.1f} : Sight{15, 6, .95f, 2.0f};
     const V3 to = p.pos - f.pos, v = flat(p.vel); const float d = len(flat(to)); if (len(v) > 5 && d < 15 && dot(norm(v), norm(flat(-to))) > .5f) return {15, 6, .95f, 2.0f};   // running straight at them
     const bool banned = inStage(ST_SNEAK) ? len(flat(p.pos - goal)) < 16 : hunt.on && len(flat(p.pos - suitAt)) < 7;
-    if (banned) return p.crouch ? Sight{9, 3.5f, .48f, 1.1f} : Sight{12, 4, .40f, 1.1f}; return p.crouch ? Sight{6, 2.5f, .36f, .9f} : Sight{2.5f, 2.5f, .5f, .5f};  // creeping about in ordinary clothes looks odd
+    if (banned) return low ? Sight{9, 3.5f, .48f, 1.1f} : Sight{12, 4, .40f, 1.1f}; return low ? Sight{6, 2.5f, .36f, .9f} : Sight{2.5f, 2.5f, .5f, .5f};  // creeping about in ordinary clothes looks odd
 }
 bool Game::unnoticed() const { if (!suitOff) return false; for (const Foe& f : foes) if (!f.dead && !f.calm && !f.duped) return false; return true; }
 void Game::stepDuped(Foe& f, float dt) { // Sentries out on the street, not guarding anything: a passer-by, unless he runs at them, crowds them or hits one
@@ -53,17 +53,21 @@ void Game::suitButton() { // hold R3, or the row in the pause menu
     spareT = hunt.on ? SPARE_LONG : SPARE; note("The spare suit is on its way", hunt.on ? "By drone, in 45 seconds. Or find whoever has the other one" : "By drone, in 20 seconds"); sfx(S_PICK, .7f);
 }
 void Game::dropSuit(V3 at, int room) {
-    suitOff = true; suitAt = {at.x, city.floorAt(at + V3{0,.5f,0}), at.z}; suitRoom = room; suitYaw = wrapPi(p.yaw); rolled = false; awayT = takeT = spareT = 0; hunt = Hunt(); for (Foe& f : foes) if (!f.dead && !f.calm) { f.duped = true; f.act = 0; f.alert = 0; } p.flipping = p.diving = false; p.charge = p.sling = 0; zipOk = false; saveDirty = true;
+    suitOff = true; suitAt = {at.x, city.floorAt(at + V3{0,.5f,0}), at.z}; suitAt = roomFor(suitAt, room); suitRoom = room; suitYaw = wrapPi(p.yaw); rolled = false; awayT = takeT = spareT = 0; hunt = Hunt(); for (Foe& f : foes) if (!f.dead && !f.calm) { f.duped = true; f.act = 0; f.alert = 0; } p.flipping = p.diving = false; p.charge = p.sling = 0; zipOk = false; saveDirty = true;
 }
 void Game::suitBack() { // he has a suit on again, whichever one
     if (!suitOff) return; suitOff = false; rolled = false; awayT = takeT = spareT = 0; hunt = Hunt(); suitRoom = -1; for (Foe& f : foes) f.duped = false; hangTails(); saveDirty = true;
+}
+V3 Game::roomFor(V3 at, int room) const { // the spot itself, or as little to the side as it takes to leave a door, a lock or something to look at usable
+    std::vector<std::pair<V3, float>> keep; if (room < 0) for (int i = 0; i < PLACE_N; i++) { if (len(city.doors[size_t(i)].at - at) < 5) keep.push_back({city.doors[size_t(i)].at, 1.f}); } else { const Room& k = rooms.r[room]; keep.push_back({k.door, 1.f}); if (PLACES[room].lock.name) keep.push_back({k.o + PLACES[room].lock.at, .8f}); for (const Find& f : FINDS) if (f.place == room) keep.push_back({f.at, .6f}); }
+    for (float r = 0; r < 2.2f; r += .1f) for (int k = 0; k < (r > 0 ? 16 : 1); k++) { V3 q = at + yawDir(k * PI / 8) * r; bool ok = true; for (auto& o : keep) ok = ok && len(flat(q - o.first)) >= o.second; if (!ok) continue; if (r <= 0) return at; if (fabsf(city.floorAt(q + V3{0,.5f,0}) - at.y) > .06f || !city.sees(at + V3{0,.6f,0}, q + V3{0,.6f,0})) continue; city.near(q + V3{-.22f,.1f,-.22f}, q + V3{.22f,.5f,.22f}, [&](const Box&, int) { ok = false; }); if (ok) return q; } return at;
 }
 static bool beside(V3 at, float yaw, float away, V3& out) { // a clear bit of the same floor next to a spot, the way he faces if possible
     for (int k = 0; k < 8; k++) { const V3 q = at + yawDir(yaw + (k & 1 ? -1 : 1) * ((k + 1) / 2) * PI / 4) * away; if (fabsf(city.floorAt(q + V3{0,.5f,0}) - at.y) > .15f || !city.sees(at + V3{0,1,0}, q + V3{0,1,0})) continue; bool ok = true; city.near(q + V3{-.4f,.25f,-.4f}, q + V3{.4f,1.7f,.4f}, [&](const Box&, int) { ok = false; }); if (ok) { out = q; return true; } }
     return false;
 }
 void Game::swapSuit() { // one dark blink, straight from one to the other
-    gfx.flash = 1; gfx.flashCol = {.02f,.02f,.03f}; sfx(S_LATCH, .6f, .8f); if (suitOff) { suitBack(); return; } dropSuit(p.pos, inRoom); V3 back; if (beside(suitAt, p.yaw + PI, .85f, back)) p.pos = back; /* he steps back from it */ note("The suit stays here", "No threads until you put it on again");
+    gfx.flash = 1; gfx.flashCol = {.02f,.02f,.03f}; sfx(S_LATCH, .6f, .8f); if (suitOff) { suitBack(); return; } dropSuit(p.pos, inRoom); V3 back; if (len(suitAt - p.pos) < .7f && beside(suitAt, p.yaw + PI, .85f, back)) p.pos = back; /* he steps back from it */ note("The suit stays here", "No threads until you put it on again");
 }
 bool Game::needsSuit(const Stage& s) { const StageKind k = s.kind; return !(k == ST_STREET || k == ST_CHANGE || k == ST_ENTER || k == ST_ROOM || k == ST_SCENE || k == ST_CHOICE || k == ST_SNEAK); }
 bool Game::seesPile() const { if (suitRoom != inRoom) return false; const V3 q = suitAt + V3{0,.35f,0}; return len(q - p.pos) < 160 && (city.sees(p.pos + V3{0,1.5f,0}, q) || city.sees(gfx.cam.eye, q)); }
@@ -130,7 +134,7 @@ static Palette clothes(int kind) { Palette q; static const V3 c[4][8] = {
     {{.46f,.24f,.30f},{.22f,.22f,.26f},{.2f,.17f,.15f},{.30f,.20f,.13f},{.72f,.52f,.40f},{.75f,.70f,.60f},{.12f,.11f,.11f},{.9f,.9f,.9f}},       // somebody who saw it all
     {} }; for (int i = 0; i < 8; i++) q.c[i] = c[kind][i]; return q; }
 void Game::caughtFinder() { // that is enough: he hands it over and goes
-    Hunt& h = hunt; const int kind = h.kind; const V3 at = h.pos, away = corner(h.pu, h.pv); addExtra(-1, at, h.yaw); Extra& e = extras.back(); e.pal = clothes(kind); e.rig = h.rig; e.way = {away}; e.goes = true; e.wait = 1.2f; suitAt = at; beside(at, yawOf(flat(p.pos - at)), .8f, suitAt); suitAt.y = city.floorAt(suitAt + V3{0,.5f,0}); suitRoom = -1; suitYaw = wrapPi(h.yaw); hunt = Hunt(); takeT = 0; rolled = true; addXp(60); note("You have your suit back", kind == F_KID ? "\"I was going to give it back! Probably.\"" : "\"Finders keepers. Fine. No keepers.\""); toastT = 5; sfx(S_DONE, .8f); saveDirty = true;
+    Hunt& h = hunt; const int kind = h.kind; const V3 at = h.pos, away = corner(h.pu, h.pv); addExtra(-1, at, h.yaw); Extra& e = extras.back(); e.pal = clothes(kind); e.rig = h.rig; e.way = {away}; e.goes = true; e.wait = 1.2f; suitAt = at; beside(at, yawOf(flat(p.pos - at)), .8f, suitAt); suitAt.y = city.floorAt(suitAt + V3{0,.5f,0}); suitAt = roomFor(suitAt, -1); suitRoom = -1; suitYaw = wrapPi(h.yaw); hunt = Hunt(); takeT = 0; rolled = true; addXp(60); note("You have your suit back", kind == F_KID ? "\"I was going to give it back! Probably.\"" : "\"Finders keepers. Fine. No keepers.\""); toastT = 5; sfx(S_DONE, .8f); saveDirty = true;
 }
 void Game::wakeBySuit() { // carrying on from a save: beside it, or on the trail of whoever has it
     freshLoad = false; if (!suitOff) return; V3 at; if (hunt.on) { if (hunt.at.empty()) layTrail(hunt); at = hunt.at[size_t(std::max(0, std::min(hunt.step, hunt.clues + 1) - 1))]; if (hunt.step == 0) at = corner(hunt.u, hunt.v) + V3{0,0,0}; }
@@ -141,10 +145,12 @@ void Game::wakeBySuit() { // carrying on from a save: beside it, or on the trail
 // ---- Every frame
 void Game::stepSuit(float dt) {
     const bool down = p.move == Move::Ground || (p.move == Move::Air && p.airT < .35f && p.vel.y < 2); if (hit(&Pad::l3)) toggleCrouch(); if (p.crouch && ((hit(&Pad::r2) && !pad.remote) || !down || p.sling > 0 || riding || noPower || p.changeT > 0)) p.crouch = false; p.low = clampf(p.low + (p.crouch ? dt : -dt) / .22f, 0, 1);
-    if (pad.r3 && !pad.remote && p.changeT <= 0) { r3T += dt; if (r3T > .5f && !r3Used) { r3Used = true; suitButton(); } } else { r3T = 0; r3Used = false; }
+    if (pad.r3 && !pad.remote && p.changeT <= 0) { r3T += dt; if (r3T > .5f && !r3Used) { r3Used = true; suitButton(); } } else if (!pad.r3) { r3T = 0; r3Used = false; } // once for each press
     if (p.changeT > 0) { const float was = p.changeT; if (p.move != Move::Ground) p.changeT = 0; else { p.vel = {}; p.changeT -= dt; if (was > CHANGE / 2 && p.changeT <= CHANGE / 2) swapSuit(); } }
     if (cur < 0 && !hunt.on && !foes.empty()) foes.erase(std::remove_if(foes.begin(), foes.end(), [&](const Foe& f) { return f.calm && len(f.pos - p.pos) > 120; }), foes.end()); // a guard who lost his evidence goes home
-    if (fetching) { if (!suitOff) { fetching = false; enterStage(); return; } hasGoal = pileHere() || inRoom < 0; goal = suitMark(); objective = inRoom >= 0 && !pileHere() ? "Wait for the spare suit" : spareT > 0 ? "The spare suit is on its way" : huntLine() + (pad.remote ? ", or ask for the spare" : ", or hold R3 for the spare"); }
+    if (fetching) { if (!suitOff) { // dressed again: the step begins where it was going to, not where the suit lay
+            if (fetchIn >= 0 || (inRoom < 0 && len(flat(p.pos - fetchAt)) < 18 && p.pos.y > fetchAt.y - 14)) { enterStage(); return; } hasGoal = inRoom < 0; goal = fetchAt; objective = inRoom < 0 ? "Go back to where you were needed" : "Go outside"; return; }
+         hasGoal = pileHere() || inRoom < 0; goal = suitMark(); objective = inRoom >= 0 && !pileHere() ? "Wait for the spare suit" : spareT > 0 ? "The spare suit is on its way" : huntLine() + (pad.remote ? ", or ask for the spare" : ", or hold R3 for the spare"); }
     if (!suitOff) return;
     if (spareT > 0) { spareT = std::max(.01f, spareT - dt); if (spareT <= .01f && p.move == Move::Ground && doorT <= 0 && !riding && arriveT < 0) { V3 at = p.pos; beside(p.pos, p.yaw, 1.3f, at);
             const bool had = rolled; if (hunt.on) foes.erase(std::remove_if(foes.begin(), foes.end(), [](const Foe& f) { return f.calm; }), foes.end()); std::vector<uint8_t> d; for (const Foe& f : foes) d.push_back(f.duped); dropSuit(at, inRoom); for (size_t i = 0; i < foes.size(); i++) foes[i].duped = d[i]; rolled = had; note("The spare suit is here"); sfx(S_LAND, .6f, 1.2f); burst(suitAt + V3{0,.4f,0}, 8, {.62f,.57f,.5f}, 2, .2f, .4f, false); } }
@@ -160,16 +166,16 @@ static Rig pileRig(V3 at, float yaw, float s = 1) {
     const M4 torso = W * patch({0,.150f,0}, x * -.98f, z * .62f, y * .34f, {0,1.16f,0}); r.skin[J_PELVIS] = r.skin[J_SPINE] = r.skin[J_CHEST] = torso;
     for (int q = 1; q >= -1; q -= 2) { const int t = q > 0 ? J_THIGH_L : J_THIGH_R, a = q > 0 ? J_UARM_L : J_UARM_R; /* the shoulders stay tucked inside */
         r.skin[t] = W * patch({0,.085f,.09f * q}, z, x * .86f, y * .32f, {.095f * q,.70f,0}); r.skin[t + 1] = W * patch({0,.035f,.09f * q}, z, x * .86f, y * .32f, {.095f * q,.32f,0}); // trousers folded across
-r.skin[a + 1] = W * patch({.055f * q,.205f,.13f}, z * -.6f, x * .62f, y * -.36f, {.185f * q,1.02f,0}); }
+        r.skin[a + 1] = W * patch({.055f * q,.205f,.13f}, z * -.6f, x * .62f, y * -.36f, {.185f * q,1.02f,0}); }
     r.skin[J_HEAD] = W * translate({-.03f,.20f,-.05f}) * euler({.06f,.95f,.10f}) * translate({0,-1.545f,-.02f}); r.world[J_HEAD] = r.skin[J_HEAD] * translate({0,1.52f,.01f}); r.pos = at; r.scale = s; return r;
 }
-static Rig gloveRig(V3 at, float yaw) { Rig r; const M4 W = translate(at) * euler({0, yaw, 0}); const V3 mid{.185f,.80f,0}; wholeInto(r, W * patch({0,.04f,.10f}, {.02f,0,0}, {0,.02f,0}, {0,0,.02f}, {.185f,.95f,0})); r.skin[J_HAND_L] = W * patch({0,.045f,0}, {0,1.5f,0}, {0,0,1.5f}, {1.5f,0,0}, mid); r.world[J_HEAD] = translate(at - V3{0,5,0}); r.pos = at; return r; }
+static Rig gloveRig(V3 at, float yaw) { Rig r; const M4 W = translate(at) * euler({0, yaw, 0}); const V3 mid{.185f,.80f,0}; wholeInto(r, W * patch({0,.04f,.10f}, {.02f,0,0}, {0,.02f,0}, {0,0,.02f}, {.185f,.95f,0})); r.skin[J_HAND_L] = W * patch({0,.045f,0}, {0,2.3f,0}, {0,0,2.3f}, {2.3f,0,0}, mid); r.world[J_HEAD] = translate(at - V3{0,5,0}); r.pos = at; return r; }
 static Rig helmetRig(const Rig& w) { Rig r = w; const M4 H = w.skin[J_HEAD] * translate({0,1.6f,0}) * scaleM(1.06f) * translate({0,-1.6f,0}); wholeInto(r, H * patch({0,1.55f,0}, {.02f,0,0}, {0,.02f,0}, {0,0,.02f}, {0,1.3f,0})); r.skin[J_HEAD] = H; return r; }
 void Game::drawSuit() {
     if (!suitOff) return; Palette q = SUITS[wear[W_SUIT]].pal; if (wear[W_LENS]) q.c[4] = LENSES[wear[W_LENS]].c; auto parts = [&](const Rig& r, bool feelers) { gfx.body(BODY_HERO, r, q); if (feelers && wear[W_FEELERS] < 2) gfx.body(wear[W_FEELERS] ? BODY_BEETLE : BODY_MOTH, r, q); };
     if (pileHere() && len(suitAt - gfx.cam.eye) < 110) parts(pileRig(suitAt, suitYaw), true); if (screen == Screen::Scene || inRoom >= 0) return;
     if (spareT > 0 && spareT < 4) { const float k = spareT / 4; const V3 d = p.pos + yawDir(p.yaw) * 1.3f + V3{0, 3 + k * k * 26, 0}; gfx.prop(BODY_DRONE, translate(d) * euler({0, time * .5f, 0}) * scaleM(1.3f), lookOf(BODY_DRONE), d); parts(pileRig(d - V3{0,.95f,0}, p.yaw), false); }
-    if (!hunt.on || hunt.at.empty() || (cur >= 0 && !fetching)) return; const Hunt& h = hunt; for (int i = std::max(0, h.step - 1); i <= std::min(h.step, h.clues); i++) { const V3 at = h.at[size_t(i)]; if (!i || len(at - p.pos) > 90) continue; if (i == 1 + int(h.seed & 1)) gfx.body(h.seed & 2 ? BODY_MAN : BODY_WOMAN, h.witness, clothes(2)); else gfx.body(BODY_HERO, gloveRig(at, float(i)), q); }
+    if (!hunt.on || hunt.at.empty() || (cur >= 0 && !fetching)) return; const Hunt& h = hunt; for (int i = std::max(0, h.step - 1); i <= std::min(h.step, h.clues); i++) { const V3 at = h.at[size_t(i)]; if (!i || len(at - p.pos) > 90) continue; if (i == 1 + int(h.seed & 1)) gfx.body(h.seed & 2 ? BODY_MAN : BODY_WOMAN, h.witness, clothes(2)); else { Palette g = q; for (V3& c : g.c) c = mix3(c, {.98f,.60f,.16f}, .72f); gfx.body(BODY_HERO, gloveRig(at, float(i)), g); } } // the lining shows: bright enough to spot on grey paving
     if (h.step <= h.clues || h.kind == F_APEX || len(h.pos - p.pos) > 170) return; gfx.body(BODY_MAN, h.rig, clothes(h.kind)); if (h.kind == F_KID) parts(helmetRig(h.rig), true); else parts(pileRig(h.rig.at(J_CHEST, {0,-.20f,.30f}), h.yaw, .85f), false);
 }
 void Game::drawSuitFx() {
@@ -177,6 +183,12 @@ void Game::drawSuitFx() {
     if (!hunt.on || hunt.at.empty() || inRoom >= 0) return; const Hunt& h = hunt; for (int i = std::max(0, h.step - 1); i <= std::min(h.step, h.clues); i++) { const V3 at = h.at[size_t(i)], w = norm(flat(h.at[size_t(i) + 1] - at)); if (len(at - p.pos) > 80) continue; Rng g{uint32_t(i * 77 + 5) + h.seed * 131u}; // loose silk on the paving, trailing off the right way
         const float day = TIMES[gfx.timeIndex].lights > .9f ? .5f : 1.f; const V3 x = yawRight(yawOf(w)); for (int k = 0; k < (i ? 9 : 16); k++) { V3 q = at + w * g.f(-.4f, i ? 1.6f : 4.5f) + x * g.f(-.5f, .5f), d = norm(w + x * g.f(-.8f, .8f)); V3 last; for (int j = 0; j <= 7; j++) { V3 e = q + d * (j * .13f) + x * (sinf(j * 1.3f + k) * .07f); e.y = city.floorAt(e + V3{0,.5f,0}) + .03f + .015f * sinf(j + k * 2.f); if (j) gfx.ribbon(last, e, .007f, .007f, SILK * day, .95f, .95f); last = e; } }
         if (i == h.step) { const float t = fmodf(time * .5f, 1); gfx.ringFx(at + V3{0,.05f,0}, {0,1,0}, .5f + t * .6f, .035f, RUST, .9f * (1 - t)); } }
+}
+int Game::hangOffer() const { if (suitOff) return -1; const int k = dazed(9); V3 at, pin; float rope; return k >= 0 && hookFor(foes[size_t(k)], at, pin, rope) ? k : -1; } // whoever the button could hang up right now
+Game::Tag Game::tagAt(V3 w) {
+    const V3 d = w - gfx.cam.eye; V2 q; const bool front = gfx.project(w, q) && dot(d, gfx.cam.f) > 0; if (!front) q = {dot(d, gfx.cam.r) > 0 ? 1800.f : 120.f, 520}; const V2 was = q; q.x = clampf(q.x, 120, 1800); q.y = clampf(q.y, 130, 820); const bool edge = !front || was.x != q.x || was.y != q.y; bool over = false;
+    auto taken_ = [&](V2 a) { for (const Tag& o : tags) if (fabsf(o.at.x - a.x) < 140 && fabsf(o.at.y - a.y) < 64) return true; return false; };
+    if (taken_(q)) { if (edge) { for (int k = 1; k < 8; k++) { const V2 a{q.x, q.y + (k & 1 ? 1 : -1) * float((k + 1) / 2) * 66}; if (a.y >= 130 && a.y <= 820 && !taken_(a)) { q = a; break; } } } else over = true; } tags.push_back({q, over}); return tags.back();
 }
 void Game::suitHud(const std::function<void(V3, V3, const std::string&)>& mark) {
     const bool rm = pad.remote; const float X = 90, B = 1010; auto key = [&](float x, float y, const char* k, const char* what) { float w = std::max(40.f, gfx.textW(24, k, F_BOLD) + 22); gfx.rect(x, y, w, 38, PAPER, .95f); gfx.text(x + w / 2, y + 28, 24, k, INK, 1, F_BOLD, 1); return gfx.text(x + w + 12, y + 28, 26, what, PAPER, 1, F_REG, 0, true) + 30; };

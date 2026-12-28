@@ -23,9 +23,10 @@ The full list is in the pause menu under Controls. The quieter moves:
 | Crouch, stand up | L3 (press the left stick) | Pause menu |
 | Take off the suit where you stand | Hold R3 (press the right stick) | Pause menu |
 | Put it on again | Y / Triangle beside it | Play/Pause beside it |
+| Dodge, with or without the suit | B / Circle | - |
 | Away from the suit: ask for the spare | Hold R3 | Pause menu |
 
-Crouched, guards notice you later and from less far, and low walls hide you. In ordinary clothes most of them take you for a passer-by, but there are no threads and no gadgets, and your punches are weak. A suit left alone can be found: one time in ten, somebody walks off with it.
+Crouched, guards notice you later and from less far, and low walls hide you. In ordinary clothes most of them take you for a passer-by, but there are no threads and no gadgets, your dodge is a little shorter and your punches are weak. A suit left alone can be found: one time in ten, somebody walks off with it.
 
 Hero, world and story by EarthPenguin861. The project was first called Tallwind, and the app keeps that name internally so updates install over the old version.
 
