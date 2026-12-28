@@ -29,8 +29,8 @@ void Game::toggleCrouch() {
 Sight Game::sightOn(const Foe& f) const {
     if (!suitOff) return p.crouch ? Sight{9, 3.5f, .42f, 1.1f} : Sight{15, 6, .95f, 2.0f};
     const V3 to = p.pos - f.pos, v = flat(p.vel); const float d = len(flat(to)); if (len(v) > 5 && d < 15 && dot(norm(v), norm(flat(-to))) > .5f) return {15, 6, .95f, 2.0f};   // running straight at them
-    const bool banned = inStage(ST_SNEAK) ? len(flat(p.pos - goal)) < 9 : hunt.on && len(flat(p.pos - suitAt)) < 7;
-    if (banned) return p.crouch ? Sight{8, 3, .36f, .9f} : Sight{10, 3, .28f, .8f}; return p.crouch ? Sight{6, 2.5f, .36f, .9f} : Sight{2.5f, 2.5f, .5f, .5f};  // creeping about in ordinary clothes looks odd
+    const bool banned = inStage(ST_SNEAK) ? len(flat(p.pos - goal)) < 16 : hunt.on && len(flat(p.pos - suitAt)) < 7;
+    if (banned) return p.crouch ? Sight{9, 3.5f, .48f, 1.1f} : Sight{12, 4, .40f, 1.1f}; return p.crouch ? Sight{6, 2.5f, .36f, .9f} : Sight{2.5f, 2.5f, .5f, .5f};  // creeping about in ordinary clothes looks odd
 }
 bool Game::unnoticed() const { if (!suitOff) return false; for (const Foe& f : foes) if (!f.dead && !f.calm && !f.duped) return false; return true; }
 void Game::stepDuped(Foe& f, float dt) { // Sentries out on the street, not guarding anything: a passer-by, unless he runs at them, crowds them or hits one
