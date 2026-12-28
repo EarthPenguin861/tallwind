@@ -69,7 +69,7 @@ static bool beside(V3 at, float yaw, float away, V3& out) { // a clear bit of th
 void Game::swapSuit() { // one dark blink, straight from one to the other
     gfx.flash = 1; gfx.flashCol = {.02f,.02f,.03f}; sfx(S_LATCH, .6f, .8f); if (suitOff) { suitBack(); return; } dropSuit(p.pos, inRoom); V3 back; if (len(suitAt - p.pos) < .7f && beside(suitAt, p.yaw + PI, .85f, back)) p.pos = back; /* he steps back from it */ note("The suit stays here", "No threads until you put it on again");
 }
-bool Game::needsSuit(const Stage& s) { const StageKind k = s.kind; return !(k == ST_STREET || k == ST_CHANGE || k == ST_ENTER || k == ST_ROOM || k == ST_SCENE || k == ST_CHOICE || k == ST_SNEAK); }
+bool Game::needsSuit(const Stage& s) { const StageKind k = s.kind; return !(k == ST_STREET || k == ST_CHANGE || k == ST_ENTER || k == ST_ROOM || k == ST_SCENE || k == ST_CHOICE || k == ST_SNEAK || (isJob(k) && k != ST_GUARD && k != ST_DROP)); }
 bool Game::seesPile() const { if (suitRoom != inRoom) return false; const V3 q = suitAt + V3{0,.35f,0}; return len(q - p.pos) < 160 && (city.sees(p.pos + V3{0,1.5f,0}, q) || city.sees(gfx.cam.eye, q)); }
 V3 Game::suitMark() const {
     if (gone()) { if (hunt.at.empty()) return suitRoom >= 0 ? city.doors[size_t(suitRoom)].at : suitAt; return hunt.step <= hunt.clues ? hunt.at[size_t(hunt.step)] : len(hunt.pos - p.pos) < 40 || city.sees(p.pos + V3{0,1.5f,0}, hunt.pos + V3{0,1.5f,0}) ? hunt.pos : hunt.last; } return suitRoom >= 0 && suitRoom != inRoom ? city.doors[size_t(suitRoom)].at : suitAt;

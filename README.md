@@ -5,8 +5,9 @@
 You are Alex Moreno, a broke engineering student who was declared dead after a night shift at Apex Dynamics. His body makes silk thread, his wrist spools store and fire it, and his friends hate the name.
 
 - A prologue, twenty-six story chapters told in short scenes, three bosses, and a scene after the credits
-- Six choices that can't be undone. They change later scenes, who turns up to help, and how hard some fights are
-- Eighteen places to go inside and search: 108 things to pick up, turn over and read, locks whose codes you work out, and a question at the end that you answer from what you found
+- Eight choices that can't be undone. They change later scenes, who turns up to help, and how hard some fights are
+- Eighteen places to go inside, with something different to do in nearly every one: hide from guards, carry a tea tray through an archive, beat an arcade machine, stand still under an alarm, get out before the doors lock
+- Five short investigations, each solved in its own way from one or two clues. Everything else lying around is there if you're curious, and never required
 - Swinging, wall running, zips, slingshot launches, dives and updrafts
 - Combos, launchers, dodges, thread yanks, three gadgets and a workbench with nine upgrades
 - Hang dazed enemies up from lamp posts, walls, roof edges and ceilings; catch drones and ride them

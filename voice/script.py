@@ -32,12 +32,13 @@ def add(who, text, part=None, mood=None):
     out.setdefault(ident(who, text), dict(who=who, part=part, mood=mood, text=text, say=say))
 story = (S / "story.cpp").read_text()
 for c, t in re.findall(r"\{C_([A-Z]+), " + STR, story): add(NAME[c], t)
-for f in ("game", "search", "missions"):
+for f in ("game", "search", "missions", "indoors"):
     for w, t in re.findall(r"say\(" + STR + ", " + STR + r"\)", (S / f"{f}.cpp").read_text()): add(w, t)
     for a, b, t, u in re.findall(r'say\(wave == 1 \? ' + STR + " : " + STR + r", wave == 1 \? " + STR + " : " + STR, (S / f"{f}.cpp").read_text()): add(a, t); add(b, u)
     for a, t, u in re.findall(r"say\(" + STR + r", wave == 1 \? " + STR + " : " + STR, (S / f"{f}.cpp").read_text()): add(a, t); add(a, u)
     for a, c, t, u in re.findall(r"say\(" + STR + r", ([^\"?;]+?) \? " + STR + " : " + STR, (S / f"{f}.cpp").read_text()): # any other pair for one speaker
         if "wave" not in c: add(a, t); add(a, u)
+for w, t in re.findall(r"\{" + STR + ", " + STR + r"\}\}", (S / "indoors.cpp").read_text()): add(w, t)   # said when a job is done
 finds = (S / "finds.cpp").read_text(); head, body = finds.split("const std::vector<Find> FINDS")
 for t in re.findall(STR + r", (?:NEED|EXTRA), ", body): add("Alex", t)
 for q in re.findall(r"-?\d+, " + STR + r", \{[-\d.]+f?,", head): add("Alex", q)

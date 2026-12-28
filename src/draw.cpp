@@ -63,7 +63,7 @@ void Game::drawWorldFx() {
     if (TIMES[gfx.timeIndex].lights > .5f) for (const Car& c : cars) { float dir = c.speed > 0 ? 1 : -1; V3 q = c.axis ? V3{c.lane * PITCH + dir * 2.f, .7f, c.t + dir * 2.4f} : V3{c.t + dir * 2.4f, .7f, c.lane * PITCH - dir * 2.f}; if (len(q - p.pos) < 220) gfx.sprite(q, .9f, {1.f,.86f,.6f}, .35f, true); }
 }
 void Game::draw() {
-    const bool in = inRoom >= 0; gfx.room = in && !(screen == Screen::Scene && onAir) ? inRoom : -1; if (!in) roomLit = -1; gfx.dim = screen == Screen::Look ? 0 : screen == Screen::Ask || screen == Screen::Code || screen == Screen::Choose ? .45f : screen == Screen::Play || screen == Screen::Title || screen == Screen::Scene || screen == Screen::Wardrobe ? 0 : .62f; if (screen != Screen::Play) gfx.blur = 0;
+    const bool in = inRoom >= 0; gfx.room = in && !(screen == Screen::Scene && onAir) ? inRoom : -1; if (!in) roomLit = -1; gfx.dim = screen == Screen::Look ? 0 : screen == Screen::Ask || screen == Screen::Code || screen == Screen::Choose || screen == Screen::Cabinet ? .45f : screen == Screen::Play || screen == Screen::Title || screen == Screen::Scene || screen == Screen::Wardrobe ? 0 : .62f; if (screen != Screen::Play) gfx.blur = 0;
     gfx.begin(p.pos);
     if (gfx.room >= 0) drawThings();
     if (screen != Screen::Look && len(gfx.cam.eye - p.pos - V3{0,1.3f,0}) > .85f) drawWearer();
@@ -90,7 +90,7 @@ void Game::draw() {
         else { float g = city.floorAt(p.pos + V3{0,.5f,0}); if (g > -1 && p.pos.y - g < 12) gfx.mirrors.push_back({{0,1,0}, g}); else if (g <= -1 && p.pos.y < 10) gfx.mirrors.push_back({{0,1,0}, -2.6f});
             for (int k = 0; k < 4; k++) { Hit h = city.ray(p.pos + V3{0,1.2f,0}, k == 0 ? V3{1,0,0} : k == 1 ? V3{-1,0,0} : k == 2 ? V3{0,0,1} : V3{0,0,-1}, 11); if (h.box >= 0 && fabsf(h.n.y) < .1f) gfx.mirrors.push_back({h.n, dot(h.n, h.p)}); } }
     }
-    if (screen == Screen::Play) hud(); else if (screen == Screen::Scene) drawScene(); else if (screen == Screen::Credits) drawCredits(); else if (screen == Screen::Look || screen == Screen::Ask || screen == Screen::Code || screen == Screen::Notes || screen == Screen::Choose) drawLook(); else drawMenus(); if (doorT > 0) gfx.rect(0, 0, 1920, 1080, {.02f,.02f,.03f}, sat(1.35f - fabsf(doorT - .46f) * 3.2f)); if (!meter.empty()) gfx.text(960, 60, 30, meter, PAPER, 1, F_BOLD, 1, true); gfx.end();
+    if (screen == Screen::Play) hud(); else if (screen == Screen::Scene) drawScene(); else if (screen == Screen::Credits) drawCredits(); else if (screen == Screen::Look || screen == Screen::Ask || screen == Screen::Code || screen == Screen::Notes || screen == Screen::Choose || screen == Screen::Cabinet) drawLook(); else drawMenus(); if (doorT > 0) gfx.rect(0, 0, 1920, 1080, {.02f,.02f,.03f}, sat(1.35f - fabsf(doorT - .46f) * 3.2f)); if (!meter.empty()) gfx.text(960, 60, 30, meter, PAPER, 1, F_BOLD, 1, true); gfx.end();
 }
 // ---- Map: used for the corner and, larger, for the full screen.
 void Game::map(float x, float y, float w, float h, V2 c, float k, float rot, bool full) {
