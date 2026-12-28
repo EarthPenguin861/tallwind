@@ -13,13 +13,13 @@ struct Player {
     V3 wallN; float blockT = 0, wallT = 0, jumpT = 0; bool hopped = false; /* jumpT: still pushing off; hopped: the second jump is used up */ V3 zipTo, zipFrom; float zipBoost = 0; bool zipPerch = false;
     float sling = 0, turned = 0, peak = 0, chainT = 0, pullT = 0; int pulls = 2; int onLine = -1, ride = -1; bool aboard = false; /* ride: the drone he has hold of */ float along = 0, lineV = 0, lineT = 0; V3 anchorTo; // launch charge, turn since the last anchor, pause before the next swing
     int combo = 0; float comboT = 0; bool struck = false; int target = -1; float yankT = 0; V3 yankTo;
-    float roll = 0; bool flipping = false; V3 dodgeDir;
+    float roll = 0; bool flipping = false; V3 dodgeDir; bool crouch = false; float low = 0, changeT = 0; /* low: how far down he is, 0 to 1; changeT: busy with the suit */
 };
 enum FoeKind { FOE_GUARD, FOE_GUNNER, FOE_SHIELD, FOE_DRONE, FOE_BRUTE, FOE_BOSS, FOE_GADFLY, FOE_WEAVER, FOE_NODE };
 inline bool isBoss(FoeKind k) { return k == FOE_BOSS || k == FOE_GADFLY || k == FOE_WEAVER; }   // FOE_BOSS is Glitch's walker; FOE_NODE a Loom anchor
 enum Gadget { G_BIND, G_KNOT, G_GUST, G_COUNT };
 struct Puck { V3 p, v; float t; bool set; };
-struct Foe { FoeKind kind; V3 pos, vel, home; float yaw = 0, hp = 1, maxHp = 1, t = 0, cool = 1, stun = 0, deadT = 0, flash = 0; int act = 0; bool dead = false, air = false, hitDone = false; Rig rig; int strafe = 1; int shield = 0, volley = 0; float tied = 0, stuck = 0; bool coming = false; float wait = 0; V3 to; /* on the way in through the door */ bool calm = false, leg = false; float alert = 0; V3 beat; /* walking a beat, nothing noticed yet */ float hung = 0, rope = 0, sway = 0, swayV = 0; V3 hook, from, pin; /* strung up on his thread */ };
+struct Foe { FoeKind kind; V3 pos, vel, home; float yaw = 0, hp = 1, maxHp = 1, t = 0, cool = 1, stun = 0, deadT = 0, flash = 0; int act = 0; bool dead = false, air = false, hitDone = false; Rig rig; int strafe = 1; int shield = 0, volley = 0; float tied = 0, stuck = 0; bool coming = false; float wait = 0; V3 to; /* on the way in through the door */ bool calm = false, leg = false; float alert = 0; V3 beat; /* walking a beat, nothing noticed yet */ bool duped = false; float eye = 15; /* takes him for a passer-by; how far off it would notice him right now */ float hung = 0, rope = 0, sway = 0, swayV = 0; V3 hook, from, pin; /* strung up on his thread */ };
 struct Particle { V3 p, v, col; float r, life, max, grav; bool glow; };
 struct Shot { V3 p, v; float life; bool wave; float r; };
 struct Car { int axis, lane; float t, speed, cur; V3 col; float kind; };
@@ -27,7 +27,12 @@ struct Walker { V3 pos; float yaw, speed, phase; int edge; Palette pal; Rig rig;
 enum ActKind { A_STORY, A_DELIVERY, A_RUN, A_POST, A_CASE };
 struct Activity { ActKind kind; V3 at; std::string name; int best = 0; bool done = false; int data = 0; };
 enum class Screen { Title, Play, Pause, Map, Settings, Controls, Scene, Bench, Credits, Look, Ask, Code, Notes, Choose, Wardrobe };
-enum Use { U_NONE, U_DOOR, U_FIND, U_LOCK, U_CHANGE };
+enum Use { U_NONE, U_DOOR, U_FIND, U_LOCK, U_CHANGE, U_SUIT };
+struct Sight { float far, near, slow, fast; };     // how far a calm guard notices him, and how quickly beyond and within "near"
+enum Finder { F_KID, F_SCRAP, F_APEX, F_COUNT };   // who can walk off with the suit: a teenager, a scrap dealer, an Apex guard
+struct Hunt { // tracking down whoever took it, on foot: from where it lay past a few clues to the finder
+    bool on = false; int kind = 0, u = 0, v = 0, clues = 2, step = 0; uint32_t seed = 1;                      // saved; u, v: the street corner the trail starts from
+    std::vector<V3> at; V3 pos, last, to; int cu = 0, cv = 0, pu = 0, pv = 0; float yaw = 0, runT = 0, restT = 0, lookT = 0, awayT = 0; bool alarmed = false, beaten = false, going = false; Rig rig, witness; };   // worked out again after loading
 struct Extra { int who = 0; /* a cast member, or -1 and -2 for a man or a woman nobody knows */ Rig rig; Palette pal; V3 pos; std::vector<V3> way; float wait = 0; bool low = false, goes = false, held = false; };   // people with something to do: goes, out of the door and away; held, a hostage
 struct Light { V3 mid, side, at, from; float phase = 0, on = 0; };   // a searchlight: where it sweeps, what it points at, the drone that holds it
 struct Need { V3 pos; float left = 0, full = 1; int who = -1, state = 0; Rig rig; Palette pal; };   // somebody on a burning roof: 0 waiting, 1 out, 2 too late
@@ -55,8 +60,12 @@ struct Game {
     std::vector<uint8_t> found, unlocked, solved, visited; std::vector<V3> findLight;   // finds read, locks opened, questions answered, places entered
     std::string meter; int tut = 0, tutCount = 0; float trauma = 0, warn = 0; V3 lastSafe; V3 scarf[2][9], scarfV[2][9]; V3 zipSpot; bool zipOk = false; float zipA = 0, noAnchor = 0;
     int wear[7] = {}; /* see wardrobe.h */ bool invertY = false, easy = false; float sens = 1; int todPick = -1; bool saveDirty = false; float saveT = 0; Rng rng{4242};
+    // the suit left lying somewhere, see suit.cpp
+    bool suitOff = false, rolled = false, fetching = false, r3Used = false, freshLoad = false; int suitRoom = -1, fetchIn = -1, rolls = 0, forceLuck = -1; /* tests: 0 never, 1 always */ V3 suitAt; float suitYaw = 0, r3T = 0, spareT = 0, awayT = 0, takeT = 0; Hunt hunt; Rng luck{1};
+    bool gone() const { return hunt.on && !(hunt.kind == F_APEX && hunt.step > hunt.clues); } bool pileHere() const { return suitOff && !gone() && suitRoom == inRoom; } bool unnoticed() const; static bool needsSuit(const Stage& s); Sight sightOn(const Foe& f) const; void stepDuped(Foe& f, float dt);
+    const char* cantStrip() const; void suitButton(); void suitBack(); void toggleCrouch(); void swapSuit(); void dropSuit(V3 at, int room); void stepSuit(float dt); bool seesPile() const; void rollSuit(); bool huntOk() const; void stealSuit(int kind = -1); void stepHunt(float dt); void stepFinder(float dt); void loseTrail(); void caughtFinder(); std::string huntLine() const; V3 suitMark() const; void wakeBySuit(); void crouchPose(float dt, float speed); void drawSuit(); void drawSuitFx(); void suitHud(const std::function<void(V3, V3, const std::string&)>& mark);
     void init(); void frame(const Pad& pad, float dt); void draw(); void reset(V3 at);
-    void save(); void load(); void icon() { drawScarf(); }
+    void save(); std::string record() const; void load(const std::string& s); void icon() { drawScarf(); }
 #ifndef __APPLE__
 public: // the playtester calls single moves directly
 #else
@@ -64,7 +73,7 @@ private:
 #endif
     const Stage* stageNow() const { return cur >= 0 && (acts[cur].kind == A_CASE || (acts[cur].kind == A_STORY && story < int(CHAPTERS.size()))) && stageAt < int(book(cur).stages.size()) ? &book(cur).stages[stageAt] : nullptr; }
     const Chapter& book(int i) const { return acts[size_t(i)].kind == A_CASE ? CASES[size_t(acts[size_t(i)].data)].c : CHAPTERS[size_t(std::min(story, int(CHAPTERS.size()) - 1))]; } bool ready(const Activity& a) const { return a.kind != A_CASE || story >= CASES[size_t(a.data)].after; } int strungWas = 0;
-    bool inStage(StageKind k) const { const Stage* s = stageNow(); return s && s->kind == k; } bool civvies() const { if (screen == Screen::Wardrobe) return menu ? menu >= 4 : wear[0] == 2 || (wear[0] == 0 && story < CH_SUIT); if (screen == Screen::Title) return false; return story < CH_SUIT || wear[0] == 2 || formal(); } void drawWearer(); void stepWardrobe(float dt); V2 held(int thing) const; int needLeft(int place) const; void goThrough(int to); void enterRoom(int i); void leaveRoom(bool drop); void nearThing(); void stepRoom(float dt); bool stepSearchStage(); void stepLook(float dt); void drawThings(); void drawRoomFx(); void drawDoors(); void roomHud(); void drawLook(); void bossLines(); void stepCredits(float dt); void drawCredits(); void hangTails(); void stepTails(float dt, float s); void drawLoom(); void drawCable(V3 a, V3 b, float sag, float r); static Palette lookOf(int body);
+    bool inStage(StageKind k) const { const Stage* s = stageNow(); return s && s->kind == k; } bool civvies() const { if (screen == Screen::Wardrobe) return menu ? menu >= 4 : wear[0] == 2 || (wear[0] == 0 && story < CH_SUIT); if (screen == Screen::Title) return false; return suitOff || story < CH_SUIT || wear[0] == 2 || formal(); } void drawWearer(); void stepWardrobe(float dt); V2 held(int thing) const; int needLeft(int place) const; void goThrough(int to); void enterRoom(int i); void leaveRoom(bool drop); void nearThing(); void stepRoom(float dt); bool stepSearchStage(); void stepLook(float dt); void drawThings(); void drawRoomFx(); void drawDoors(); void roomHud(); void drawLook(); void bossLines(); void stepCredits(float dt); void drawCredits(); void hangTails(); void stepTails(float dt, float s); void drawLoom(); void drawCable(V3 a, V3 b, float sag, float r); static Palette lookOf(int body);
     bool hit(bool Pad::*b) const { return pad.*b && !(prev.*b); } bool let(bool Pad::*b) const { return !(pad.*b) && prev.*b; }
     V3 wish() const;
     void stepPlayer(float dt); void collide(V3& pos, V3& vel, float r, float h, V3* wall, bool* ground); void playerInput(float dt); void posePlayer(float dt);
@@ -78,3 +87,4 @@ private:
 };
 V3 roofNear(V3 c, float dist, float ang, float y);
 extern Game game;
+V3 corner(int u, int v); bool way(int u, int v, int k, int& a, int& b); void nearestCorner(V3 c, int& u, int& v);   // the street corners as a grid, see suit.cpp

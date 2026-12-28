@@ -96,6 +96,7 @@ struct Pad {
     bool a = false, b = false, x = false, y = false;
     bool l1 = false, r1 = false, l2 = false, r2 = false;
     bool up = false, down = false, left = false, right = false, menu = false;
+    bool l3 = false, r3 = false;                    // the sticks pressed in
     bool remote = false;                           // Siri Remote: a = click, x = play/pause
 };
 // Persistent storage, implemented per platform.

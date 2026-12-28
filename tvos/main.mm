@@ -68,7 +68,7 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
         if (behind >= 30) { testSay("handed back: somebody woke the TV"); _exit(0); }
         behind = 0; if (++front < 30) return;
         listening = YES; Pad p = [self readPad];
-        if (p.a || p.b || p.x || p.y || p.l1 || p.r1 || p.l2 || p.r2 || p.up || p.down || p.left || p.right || p.menu || hypotf(p.lx, p.ly) > .45f || hypotf(p.rx, p.ry) > .45f) { testSay("handed back: a controller was touched"); _exit(0); }
+        if (p.a || p.b || p.x || p.y || p.l1 || p.r1 || p.l2 || p.r2 || p.up || p.down || p.left || p.right || p.menu || p.l3 || p.r3 || hypotf(p.lx, p.ly) > .45f || hypotf(p.rx, p.ry) > .45f) { testSay("handed back: a controller was touched"); _exit(0); }
     }];
     [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:nil usingBlock:^(NSNotification *) { if (listening) { testSay("handed back: somebody left the game"); _exit(0); } }];
 }
@@ -84,7 +84,7 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     for (int i = 0; i < playtest::PICS; i++) { std::string n = playtest::picture(i); game.draw(); glReadPixels(0, 0, _w, _h, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); GLenum e = glGetError(); if (FILE *f = fopen([testDir() stringByAppendingPathComponent:[NSString stringWithFormat:@"%s.ppm", n.c_str()]].UTF8String, "wb")) { fprintf(f, "P6\n%d %d\n255\n", _w, _h); std::vector<uint8_t> row(size_t(_w) * 3); for (int y = _h - 1; y >= 0; y--) { for (int x = 0; x < _w; x++) memcpy(&row[x * 3], &px[(size_t(y) * _w + x) * 4], 3); fwrite(row.data(), 1, row.size(), f); } fclose(f); } testSay(playtest::fmt("picture %s, Metal errors %x", n.c_str(), e)); }
     _still = nil; gfx.res = res; gBusy = true; NSTimeInterval began = NSDate.timeIntervalSinceReferenceDate;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ // the rules of the game, as fast as they will go, with nothing drawn
-        roomCheck(testSay); playtest::feel(testSay); playtest::turns(testSay); playtest::scenery(testSay); playtest::lines(testSay); playtest::sets(testSay); int done = playtest::story(testSay, 0, int(CHAPTERS.size())); testSay(playtest::fmt("story %d of %d chapters", done, int(CHAPTERS.size()))); testSay(playtest::fmt("time logic took %.0f s", NSDate.timeIntervalSinceReferenceDate - began));
+        roomCheck(testSay); playtest::feel(testSay); playtest::turns(testSay); playtest::scenery(testSay); playtest::lines(testSay); playtest::sets(testSay); playtest::suits(testSay); int done = playtest::story(testSay, 0, int(CHAPTERS.size())); testSay(playtest::fmt("story %d of %d chapters", done, int(CHAPTERS.size()))); testSay(playtest::fmt("time logic took %.0f s", NSDate.timeIntervalSinceReferenceDate - began));
         dispatch_async(dispatch_get_main_queue(), ^{ gVoiceVol = voice; gSfxVol = sfxs; gMusicVol = tune; gBusy = false; self->_last = 0; if (gAway && !self->_active) { testSay("finished behind the screensaver, speed and sound not measured"); _exit(0); } [self startAudio]; testSay(playtest::fmt("sound engine %s", self->_audio.isRunning ? "running" : "NOT RUNNING")); }); });
 }
 - (void)startAudio {
@@ -107,7 +107,7 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     if (g) {
         p.lx = g.leftThumbstick.xAxis.value; p.ly = g.leftThumbstick.yAxis.value; p.rx = g.rightThumbstick.xAxis.value; p.ry = g.rightThumbstick.yAxis.value;
         p.a = g.buttonA.pressed; p.b = g.buttonB.pressed; p.x = g.buttonX.pressed; p.y = g.buttonY.pressed; p.l1 = g.leftShoulder.pressed; p.r1 = g.rightShoulder.pressed;
-        p.l2 = g.leftTrigger.value > .35f; p.r2 = g.rightTrigger.value > .35f; p.up = g.dpad.up.pressed; p.down = g.dpad.down.pressed; p.left = g.dpad.left.pressed; p.right = g.dpad.right.pressed; p.menu = g.buttonMenu.pressed;
+        p.l2 = g.leftTrigger.value > .35f; p.r2 = g.rightTrigger.value > .35f; p.up = g.dpad.up.pressed; p.down = g.dpad.down.pressed; p.left = g.dpad.left.pressed; p.right = g.dpad.right.pressed; p.menu = g.buttonMenu.pressed; p.l3 = g.leftThumbstickButton.pressed; p.r3 = g.rightThumbstickButton.pressed;
     } else if (m) {
         m.reportsAbsoluteDpadValues = NO; p.remote = true; p.lx = m.dpad.xAxis.value; p.ly = m.dpad.yAxis.value; p.a = m.buttonA.pressed; p.x = m.buttonX.pressed; p.menu = m.buttonMenu.pressed;
     }

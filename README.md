@@ -10,8 +10,22 @@ You are Alex Moreno, a broke engineering student who was declared dead after a n
 - Swinging, wall running, zips, slingshot launches, dives and updrafts
 - Combos, launchers, dodges, thread yanks, three gadgets and a workbench with nine upgrades
 - Hang dazed enemies up from lamp posts, walls, roof edges and ceilings; catch drones and ride them
+- Crouch, or leave the suit behind and walk past as Alex. Now and then somebody finds it first, and you have to track them down on foot
 - Ten side cases, a wardrobe with suits and hairstyles, and choices with a time limit
 - 18 side jobs, 30 lost spools, 8 landmarks, and trouble in the streets of New Manhattan
+
+## Controls
+
+The full list is in the pause menu under Controls. The quieter moves:
+
+| | Controller | Siri Remote |
+|---|---|---|
+| Crouch, stand up | L3 (press the left stick) | Pause menu |
+| Take off the suit where you stand | Hold R3 (press the right stick) | Pause menu |
+| Put it on again | Y / Triangle beside it | Play/Pause beside it |
+| Away from the suit: ask for the spare | Hold R3 | Pause menu |
+
+Crouched, guards notice you later and from less far, and low walls hide you. In ordinary clothes most of them take you for a passer-by, but there are no threads and no gadgets, and your punches are weak. A suit left alone can be found: one time in ten, somebody walks off with it.
 
 Hero, world and story by EarthPenguin861. The project was first called Tallwind, and the app keeps that name internally so updates install over the old version.
 
