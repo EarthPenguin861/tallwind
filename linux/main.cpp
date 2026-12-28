@@ -4,20 +4,37 @@
 #include "../src/game.h"
 #include "../src/roombot.h"
 #include "../src/playtest.h"
+#include "../src/pace.h"
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <chrono>
+#include <map>
 std::string platformLoad() { const char* s = getenv("TW_SAVE"); return s ? s : ""; }
 static std::string saved; void platformSave(const std::string& s) { saved = s; }
 std::string platformAsset(const char* n) { const char* s = getenv("TW_ASSETS"); return std::string(s ? s : "build") + "/" + n; }
 static void shot(const std::string& f, int w, int h) { std::vector<uint8_t> px(w * h * 4); glFinish(); glPixelStorei(GL_PACK_ALIGNMENT, 1); glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); FILE* o = fopen(f.c_str(), "wb"); if (!o) return; fprintf(o, "P6\n%d %d\n255\n", w, h); for (int y = h - 1; y >= 0; y--) for (int x = 0; x < w; x++) fwrite(&px[(y * w + x) * 4], 1, 3, o); fclose(o); }
 static V3 best_(const City& c) { for (V3 r : c.lampHeads) for (float z = 6; z < 14; z += 2) { V3 q = r + V3{z,-5.4f,0}; Hit h = c.ray(q + V3{0,1.4f,0}, {1,0,0}, 6); if (h.box >= 0) return h.p - V3{1.5f,1.4f,0}; } return c.landmarks[0]; } // beside a wall
+// The size controller against a made-up chip: a fixed cost, a cost that grows with the picture, three pictures under way at once, a screen at 60 Hz.
+// The costs are guesses from the Apple TV's 2.17 report. "pace old" runs the controller before this one.
+static int paceTest(bool old, bool sharper) {
+    struct Part { const char* name; float secs, fix, var; int place; }; static const Part parts[] = {{"street", 12, 5.9f, 42, 0}, {"swinging", 12, 4.5f, 30, 0}, {"room", 12, 3, 20, 1}, {"searchlights", 12, 5.5f, 31, 0}, {"heavy street", 12, 7, 50, 0}, {"fires", 12, 5.5f, 34, 0}};
+    Pace pace; Rng g{5}; double now = 0, end = 0, ends[4] = {}; float seen[4] = {}; int i = 0; bool bad = false; const double V = 1 / 60.;
+    float res = .57f, ceiling = 1, work = 0; int frames = 0, good = 0, settle = 0, place = -2; // the old way
+    for (const Part& p : parts) { const double from = now; int n = 0, late = 0, early = 0, changes = 0; float sum = 0, dt = 1 / 60.f, was = 0;
+        while (now - from < p.secs) { const float r = old ? res : pace.res; changes += r != was; was = r; const int w = int(1280 * r) & ~7, h = int(720 * r) & ~3; const double ms = (p.fix + p.var * w * h / 921600.) * g.f(.95f, 1.05f) * (g.f() < .01f ? 1.15 : 1); end = std::max(end, now) + ms / 1000; ends[i & 3] = end; seen[i & 3] = float(ms); float newest = 0; double at = -1; for (int k = 0; k < 4; k++) if (ends[k] <= now && ends[k] > at) { at = ends[k]; newest = seen[k]; }
+            const double step = pace.slow && !old ? 2 * V : V; double next = now + step; while (ends[(i + 2) & 3] > next) next += V; /* at most three under way */ dt = float(next - now); const bool l = dt > step * 1.3; late += l; early += l && now - from < 2; now = next; i++; n++; sum += r;
+            if (!old) { pace.step(newest, std::min(dt, 1 / 15.f), p.place, sharper); continue; }
+            work += dt; if (++frames < 45) continue; const float avg = work / frames, want = 1 / 60.f; work = 0; frames = 0; if (p.place != place) { place = p.place; ceiling = 1; good = 0; settle = 1; res = std::min(res, place ? .69f : .57f); } else if (settle > 0) settle--; else if (avg > want * 1.08f) { good = 0; if (res > .51f) { ceiling = std::max(.5f, res - .04f); res = std::max(.5f, res - (avg > want * 1.25f ? .12f : .08f)); settle = 1; } } else if (++good > 6 && res < ceiling) { res = std::min(ceiling, res + .04f); good = 0; } else if (good > 20 && ceiling < 1) { ceiling = std::min(1.f, ceiling + .04f); good = 0; } }
+        printf("%-13s %4.1f fps, %3d late of %d, %d of them in the first 2 s, size %2.0f%% on average, %d sizes\n", p.name, n / (now - from), late, n, early, sum / n * 100, changes); if (!old && !sharper && !pace.slow && n / (now - from) < 58) bad = true; }
+    return bad;
+}
 int main(int argc, char** argv) {
-    std::string mode = argc > 1 ? argv[1] : "swing", dir = argc > 3 ? argv[3] : "."; float secs = argc > 2 ? atof(argv[2]) : 20; bool draw = !(argc > 4 && std::string(argv[4]) == "x"); int W = 1280, H = 720; if (getenv("TW_WIDE")) { W = 2560; H = 1440; }
+    std::string mode = argc > 1 ? argv[1] : "swing", dir = argc > 3 ? argv[3] : "."; float secs = argc > 2 ? atof(argv[2]) : 20; bool draw = !(argc > 4 && std::string(argv[4]) == "x"); int W = 1280, H = 720; float inner = 1; if (getenv("TW_TV")) { W = 1920; H = 1080; inner = 1280.f / W; } /* as on the Apple TV */ if (getenv("TW_WIDE")) { W = 2560; H = 1440; }
     if (draw) { auto gpd = (PFNEGLGETPLATFORMDISPLAYEXTPROC)eglGetProcAddress("eglGetPlatformDisplayEXT"); EGLDisplay d = gpd(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, nullptr); eglInitialize(d, nullptr, nullptr); eglBindAPI(EGL_OPENGL_ES_API); EGLint ca[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_NONE}, n = 0; EGLConfig c = nullptr; eglChooseConfig(d, ca, &c, 1, &n); EGLint xa[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE}; EGLContext x = eglCreateContext(d, c, nullptr, xa); if (!eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, x)) { fprintf(stderr, "no context %x\n", eglGetError()); return 1; } fprintf(stderr, "GL: %s\n", glGetString(GL_RENDERER)); }
+    if (mode == "pace") return paceTest(dir == "old", dir == "sharper");
     buildWorld(); fprintf(stderr, "city: %zu boxes, %zu tris, %zu roofs\n", city.boxes.size(), city.idx.size() / 3, city.perches.size());
-    if (draw) { GLuint fb, rb; if (!gfx.init(W, H, 1)) fprintf(stderr, "framebuffer incomplete\n"); glGenFramebuffers(1, &fb); glBindFramebuffer(GL_FRAMEBUFFER, fb); glGenRenderbuffers(1, &rb); glBindRenderbuffer(GL_RENDERBUFFER, rb); glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, W, H); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rb); gfx.target = fb; }
-    if (getenv("TW_RES")) gfx.res = atof(getenv("TW_RES"));
+    if (draw) { GLuint fb, rb; if (!gfx.init(W, H, inner)) fprintf(stderr, "framebuffer incomplete\n"); glGenFramebuffers(1, &fb); glBindFramebuffer(GL_FRAMEBUFFER, fb); glGenRenderbuffers(1, &rb); glBindRenderbuffer(GL_RENDERBUFFER, rb); glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, W, H); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rb); gfx.target = fb; }
+    if (getenv("TW_RES")) gfx.res = atof(getenv("TW_RES")); gfx.gather = getenv("TW_GATHER");
     gAudioInline = true; game.init(); if (getenv("TW_TOD")) gfx.timeIndex = atoi(getenv("TW_TOD")); if (mode != "title") { game.screen = Screen::Play; if (mode != "save") game.tut = mode == "tutorial" ? 0 : 4; } Player& p = game.p; std::vector<float> audio(4096); std::vector<int16_t> pcm; bool wav = getenv("TW_WAV");
     if (mode.rfind("story", 0) == 0) { game.story = atoi(mode.c_str() + 5); } const float dt = 1 / 60.f; int frames = int(secs * 60), every = std::max(1, frames / (getenv("TW_SHOTS") ? atoi(getenv("TW_SHOTS")) : 8)), shots = 0; float sumS = 0, maxS = 0, low = 1e9f, stuck = 0, stuckMax = 0; int swings = 0, walls = 0, zips = 0, air = 0, downs = 0; Move last = p.move; bool hold = false; float holdT = 0; Rng bot{99}; V3 prevP = p.pos; float steer = 0; int wins = 0; float ms = 0; double sim = 0; bool started = false;
     if (mode.rfind("land", 0) == 0) { // look at a landmark from a little way off
@@ -143,6 +160,13 @@ int main(int argc, char** argv) {
         const int ch = atoi(argv[5]), at = atoi(argv[6]); game.story = ch; playtest::Pilot bot; game.frame(Pad(), dt); game.reset(game.acts[0].at); int f = 0; for (; f < 60 * 200 && !(game.cur >= 0 && game.stageAt == at && !game.leaving); f++) { Pad q; if (game.cur < 0) q.y = f % 6 < 3; else q = bot.step(f); game.frame(q, dt); }
         int n = 0, k = 0; for (int i = 7; i < argc; i++) for (; k <= int(atof(argv[i]) * 60); k++, f++) { game.frame(bot.step(f), dt); if (k == int(atof(argv[i]) * 60)) { game.toastT = 0; game.draw(); shot(dir + "/s" + std::to_string(ch) + "_" + std::to_string(at) + "_" + std::to_string(n++) + ".ppm", W, H); printf("%d.%d at %s s: stage %d, %s\n", ch, at, argv[i], game.stageAt, game.objective.c_str()); } } return 0; }
     if (mode == "tune") { int n = argc > 5 ? atoi(argv[5]) : 0, last = argc > 6 ? atoi(argv[6]) : 99; while (n < last && playtest::tune([](const std::string& s) { puts(s.c_str()); fflush(stdout); }, [] { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }, n, 5)) n++; return 0; }
+    if (mode == "live") { // the outdoor views as they look while the game runs: 20 pictures in a row, the last one saved: live SECS DIR d
+        const int turn = getenv("TW_TURNING") ? 1 : 0; for (int spot : {0, 1, 2, 7}) { const std::string name = playtest::picture(spot); Pad q; q.ly = 1; q.r2 = spot == 2; q.rx = turn * .6f; for (int i = 0; i < 20; i++) { game.frame(q, dt); game.draw(); if (i == 19 || (getenv("TW_EACH") && i > 11)) shot(dir + "/pt-" + name + (i < 19 ? "-" + std::to_string(i) : "") + ".ppm", W, H); } } return 0; }
+    if (mode == "laps") { // what each pass costs in the outdoor views, best of all rounds: laps ROUNDS DIR
+        for (int spot : {0, 1, 2, 7}) { const char* name = playtest::picture(spot); std::map<std::string, std::vector<double>> all; std::vector<std::string> order; std::map<std::string, int> tris; const int rounds = std::max(3, int(secs)); gfx.timing = true;
+            for (int i = 0; i < rounds + 1; i++) { gfx.laps.clear(); game.draw(); double sum = 0; for (auto& l : gfx.laps) { if (!i) order.push_back(l.name); else all[l.name].push_back(l.ms); tris[l.name] = l.tris; sum += l.ms; } if (i) all["total"].push_back(sum); } gfx.timing = false; order.push_back("total");
+            printf("%-7s", name); for (auto& n : order) { auto& v = all[n]; std::sort(v.begin(), v.end()); printf(" %s %.1f", n.c_str(), v[0]); if (tris[n] > 3000) printf(" (%dk tris)", tris[n] / 1000); } printf(", %d calls\n", gfx.drawCalls); fflush(stdout); }
+        return 0; }
     if (mode == "bench") { // steady-state cost of one view, medians over consecutive frames
         Pad q; for (int i = 0; i < 90; i++) { q.a = i < 30; q.ly = 1; q.r2 = i > 45; game.frame(q, dt); } std::vector<float> v; for (int i = 0; i < 9; i++) { game.frame(q, dt * .1f); auto b = std::chrono::steady_clock::now(); game.draw(); glFinish(); v.push_back(std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - b).count()); } std::sort(v.begin(), v.end()); printf("bench skip=%s: median %.1f ms, best %.1f, %d calls\n", getenv("TW_SKIP") ? getenv("TW_SKIP") : "-", v[4], v[0], gfx.drawCalls); shot(dir + "/bench.ppm", W, H); return 0; }
     if (mode == "save") { printf("story %d, level %d, points %d, thread %d, invert %d, tutorial %s\n", game.story, game.level, game.points, game.up[0], game.invertY, game.tut >= 99 ? "skipped" : "shown"); return 0; }

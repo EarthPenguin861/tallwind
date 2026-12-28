@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <string>
+#include <vector>
 typedef unsigned GLuint, GLenum, GLbitfield; typedef int GLint, GLsizei; typedef float GLfloat; typedef unsigned char GLubyte, GLboolean; typedef char GLchar; typedef ptrdiff_t GLsizeiptr;
 enum : GLenum { GL_FALSE = 0, GL_TRUE = 1, GL_NONE = 0, GL_ZERO = 0, GL_ONE = 1, GL_NO_ERROR = 0, GL_TRIANGLES = 4, GL_TRIANGLE_STRIP = 5, GL_DEPTH_BUFFER_BIT = 0x100, GL_COLOR_BUFFER_BIT = 0x4000,
     GL_LEQUAL = 0x203, GL_GREATER = 0x204, GL_SRC_ALPHA = 0x302, GL_ONE_MINUS_SRC_ALPHA = 0x303, GL_DST_ALPHA = 0x304, GL_ONE_MINUS_DST_ALPHA = 0x305, GL_BACK = 0x405, GL_CW = 0x900, GL_CCW = 0x901,
@@ -13,6 +14,8 @@ enum : GLenum { GL_FALSE = 0, GL_TRUE = 1, GL_NONE = 0, GL_ZERO = 0, GL_ONE = 1,
     GL_TEXTURE_COMPARE_MODE = 0x884C, GL_TEXTURE_COMPARE_FUNC = 0x884D, GL_COMPARE_REF_TO_TEXTURE = 0x884E, GL_ARRAY_BUFFER = 0x8892, GL_ELEMENT_ARRAY_BUFFER = 0x8893, GL_STREAM_DRAW = 0x88E0, GL_STATIC_DRAW = 0x88E4,
     GL_READ_FRAMEBUFFER = 0x8CA8, GL_DRAW_FRAMEBUFFER = 0x8CA9, GL_FRAMEBUFFER_COMPLETE = 0x8CD5, GL_COLOR_ATTACHMENT0 = 0x8CE0, GL_DEPTH_ATTACHMENT = 0x8D00, GL_FRAMEBUFFER = 0x8D40, GL_RENDERBUFFER = 0x8D41, GL_MAX_SAMPLES = 0x8D57 };
 GLuint metalProgram(const std::string& vs, const std::string& fs); // finds the Metal copies of two shaders by their original text
+struct MetalLap { std::string name; double ms; }; void metalLap(const char* name); std::vector<MetalLap> metalLaps(); // times the passes of a picture
+double metalBusy(); // milliseconds the chip worked on the newest finished picture, 0 before the first
 void glDeleteProgram(GLuint); void glUseProgram(GLuint); GLint glGetUniformLocation(GLuint, const char*);
 void glUniform1i(GLint, GLint); void glUniform1f(GLint, float); void glUniform2f(GLint, float, float); void glUniform3f(GLint, float, float, float); void glUniform4f(GLint, float, float, float, float);
 void glUniform3fv(GLint, GLsizei, const float*); void glUniform4fv(GLint, GLsizei, const float*); void glUniformMatrix4fv(GLint, GLsizei, GLboolean, const float*);

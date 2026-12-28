@@ -132,10 +132,20 @@ inline std::string more(int i) {
     if (i == 2) { picture(0); game.screen = Screen::Pause; game.menu = 0; } if (i == 3) { picture(0); game.screen = Screen::Title; }
     return n[i];
 }
-bool tune(const Say& say, double (*clock)(), int n, int frames = 18) { // what each effect costs on this machine: fixed picture size, the best of two rounds. One line per call; false when there are no more
-    static const char* what[][2] = {{LEAN, "as shipped"}, {LEAN "a", "no corner shading"}, {LEAN "n", "no near shadows"}, {LEAN "y", "no mirrors"}, {LEAN "d", "no people"}, {LEAN "c", "no city"}, {LEAN "q", "no glow"}, {LEAN "s", "no sky"}, {"x", "without the shortcuts"}, {LEAN, "as shipped, again"}};
-    if (n >= int(sizeof what / sizeof *what)) { gfx.setSkip(LEAN); return false; }
-    const float res = gfx.res; gfx.res = .70f; gfx.setSkip(what[n][0]); std::string line = fmt("tune %-20s", what[n][1]); for (int spot : {0, 2, 3, 5}) { picture(spot); const char* name = picture(spot); for (int i = 0; i < 4; i++) game.draw(); gfx.flush(); double best = 1e9; for (int round = 0; round < 2; round++) { double a = clock(); for (int i = 0; i < frames; i++) { game.draw(); gfx.kick(); } gfx.flush(); best = std::min(best, (clock() - a) * 1000 / frames); } line += fmt("  %s %5.1f", name, best); } // code and drawing overlap, as in the game
-    say(line + " ms"); gfx.res = res; return true;
+// What drawing costs on this machine, one short step per call; false when there are no more. First each view at several picture sizes, then
+// each pass, then each view with several pictures gathered into one, then what is saved by leaving things out. Code and drawing overlap, as in the game: waiting for every picture would slow the chip down.
+bool tune(const Say& say, double (*clock)(), int n, int frames = 16) {
+    static const char* views[] = {"street", "swing", "roof", "night", "searchlights", "fires"}; static const float sizes[] = {.50f, .57f, .64f, .72f, .80f, 1.f};
+    static const char* what[][2] = {{LEAN, "as shipped"}, {LEAN "a", "no corner shading"}, {LEAN "n", "no near shadows"}, {LEAN "q", "no glow"}, {LEAN "y", "no people in mirrors"}, {LEAN "d", "no people"}, {LEAN "c", "no city"}, {LEAN "s", "no sky"}, {LEAN "w", "no water"}, {LEAN "f", "no fine noise"}, {LEAN "b", "no normal maps"}, {LEAN "t", "plain textures"}, {LEAN "fbt", "all three"}, {LEAN, "as shipped, again"}};
+    constexpr int V = 6, S = int(sizeof sizes / sizeof *sizes), W = int(sizeof what / sizeof *what);
+    auto view = [&](int v) { static const int at[] = {0, 2, 1, 7}; if (game.cur >= 0) game.finishAct(false, ""); if (v < 4) { picture(at[v]); picture(at[v]); } else more(v - 4); game.screen = Screen::Play; };
+    auto run = [&] { for (int i = 0; i < 4; i++) game.draw(); gfx.flush(); double best = 1e9; for (int round = 0; round < 2; round++) { const double a = clock(); for (int i = 0; i < frames; i++) { game.draw(); gfx.kick(); } gfx.flush(); best = std::min(best, (clock() - a) * 1000 / frames); } return best; };
+    const float res = gfx.res; bool left = true;
+    if (n < V * S) { const float r = sizes[n % S]; view(n / S); gfx.res = r; const double ms = run(); say(fmt("tune size     %-13s %3.0f%%  %4dx%-3d  %5.1f ms", views[n / S], r * 100, int(gfx.w * r) & ~7, int(gfx.h * r) & ~3, ms)); }
+    else if ((n -= V * S) < V) { view(n); gfx.res = .57f; for (int i = 0; i < 4; i++) game.draw(); gfx.flush(); gfx.takeLaps(); gfx.timing = true; for (int i = 0; i < frames; i++) { game.draw(); gfx.kick(); } gfx.flush(); gfx.timing = false; std::string line = fmt("tune passes   %-13s", views[n]); double sum = 0; for (const Renderer::Lap& l : gfx.takeLaps()) { line += fmt(" %s %.2f (%dk)", l.name.c_str(), l.ms, l.tris / 1000); sum += l.ms; } say(line + fmt("  sum %.1f ms", sum)); }
+    else if ((n -= V) < V * 3) { static const float small[] = {.42f, .50f, .57f}; const bool was = gfx.gather; const float r = small[n % 3]; view(n / 3); gfx.res = r; gfx.gather = true; const double ms = run(); say(fmt("tune gathered %-13s %3.0f%%  %5.1f ms", views[n / 3], r * 100, ms)); gfx.gather = was; }
+    else if ((n -= V * 3) < W * 2) { view(n / W); gfx.res = .57f; gfx.setSkip(what[n % W][0]); const double ms = run(); say(fmt("tune without  %-13s %-22s %5.1f ms", views[n / W], what[n % W][1], ms)); gfx.setSkip(LEAN); }
+    else left = false;
+    gfx.res = res; return left;
 }
 }

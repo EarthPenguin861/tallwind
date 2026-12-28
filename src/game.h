@@ -54,7 +54,7 @@ struct Game {
     int inRoom = -1, doorTo = -1, use = U_NONE, useAt = -1, lookAt = 0, askPick = 0, codeAt = 0, notePick = 0, roomLit = -1, findTime = -1; float doorT = 0, senseT = 99, quietT = 0, stillT = 0, lookT = 0, lookYaw = 0, lookPitch = 0, codeBad = 0, ghostDt = 0; char codeTry[4] = {}; bool leaving = false, turnedIt = false, askBad = false, askRight = false, sureT = false, flipIt = false;
     std::vector<uint8_t> found, unlocked, solved, visited; std::vector<V3> findLight;   // finds read, locks opened, questions answered, places entered
     std::string meter; int tut = 0, tutCount = 0; float trauma = 0, warn = 0; V3 lastSafe; V3 scarf[2][9], scarfV[2][9]; V3 zipSpot; bool zipOk = false; float zipA = 0, noAnchor = 0;
-    int wear[7] = {}; /* see wardrobe.h */ bool invertY = false, easy = false; float sens = 1; int todPick = -1; bool saveDirty = false; float saveT = 0; Rng rng{4242};
+    int wear[7] = {}; /* see wardrobe.h */ bool invertY = false, easy = false, sharper = false; /* 30 pictures a second, each larger */ float sens = 1; int todPick = -1; bool saveDirty = false; float saveT = 0; Rng rng{4242};
     void init(); void frame(const Pad& pad, float dt); void draw(); void reset(V3 at);
     void save(); void load(); void icon() { drawScarf(); }
 #ifndef __APPLE__

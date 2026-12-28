@@ -13,6 +13,7 @@
 #define private public // the self-test looks inside the game, like the playtester on the Pi
 #include "../src/game.h"
 #include "../src/playtest.h"
+#include "../src/pace.h"
 #undef private
 
 static BOOL gPlain; // no saved game is read or written while testing
@@ -36,7 +37,7 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
 @end
 @implementation PlayController {
     id<MTLDevice> _gpu; CAMetalLayer *_layer; id<CAMetalDrawable> _drawable; id<MTLTexture> _still; int _w, _h; CADisplayLink *_link; AVAudioEngine *_audio; AVAudioSourceNode *_source;
-    CFTimeInterval _last; double _work, _cpu; int _frames; BOOL _ready, _active, _half; int _good;
+    CFTimeInterval _last; double _work, _cpu; int _frames; BOOL _ready, _active; Pace _pace; double _chip; float _live[7];
 }
 - (void)loadView { self.view = [[GameView alloc] initWithFrame:UIScreen.mainScreen.bounds]; }
 - (void)viewDidLoad {
@@ -48,7 +49,7 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
     __weak PlayController *me = self; GLuint screen = metalScreen(^id<MTLTexture> { PlayController *c = me; if (!c) return nil; if (c->_still) return c->_still; c->_drawable = [c->_layer nextDrawable]; return c->_drawable.texture; });
     buildWorld();
     if (!gfx.init(_w, _h, 1280.f / _w)) NSLog(@"Tallwind: framebuffer incomplete");
-    gfx.target = screen; gfx.res = .57f; game.init(); _ready = _active = YES;
+    gfx.gather = [NSProcessInfo.processInfo.arguments containsObject:@"-gather"]; if (gfx.gather) _pace.least = .42f; gfx.target = screen; gfx.res = _pace.res; game.init(); _ready = _active = YES;
     NSLog(@"Tallwind: %dx%d, %s", _w, _h, glGetString(GL_RENDERER));
     if (gTest) { if (gAway) [self watchForPeople]; [self selfTest]; } else { leaveNote(NO); [self startAudio]; }
     _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(tick:)]; _link.preferredFramesPerSecond = 60;
@@ -78,14 +79,23 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
 - (void)selfTest {
     float voice = gVoiceVol, sfxs = gSfxVol, tune = gMusicVol; gVoiceVol = gSfxVol = gMusicVol = 0; remove([testDir() stringByAppendingPathComponent:@"report.txt"].UTF8String); testSay(playtest::fmt("start %dx%d %s", _w, _h, (const char *)glGetString(GL_RENDERER)));
     if ([NSProcessInfo.processInfo.arguments containsObject:@"-tune"]) { gBusy = true; [self tuneFrom:0]; return; } // in steps: the system closes an app that blocks its start
-
-    { MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:_layer.pixelFormat width:_w height:_h mipmapped:NO]; d.usage = MTLTextureUsageRenderTarget; d.storageMode = MTLStorageModePrivate; _still = [_gpu newTextureWithDescriptor:d]; } // the photographs need no screen
-    float res = gfx.res; gfx.res = 1; std::vector<uint8_t> px(size_t(_w) * _h * 4);
-    for (int i = 0; i < playtest::PICS; i++) { std::string n = playtest::picture(i); game.draw(); glReadPixels(0, 0, _w, _h, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); GLenum e = glGetError(); if (FILE *f = fopen([testDir() stringByAppendingPathComponent:[NSString stringWithFormat:@"%s.ppm", n.c_str()]].UTF8String, "wb")) { fprintf(f, "P6\n%d %d\n255\n", _w, _h); std::vector<uint8_t> row(size_t(_w) * 3); for (int y = _h - 1; y >= 0; y--) { for (int x = 0; x < _w; x++) memcpy(&row[x * 3], &px[(size_t(y) * _w + x) * 4], 3); fwrite(row.data(), 1, row.size(), f); } fclose(f); } testSay(playtest::fmt("picture %s, Metal errors %x", n.c_str(), e)); }
+    float res = gfx.res; gfx.res = 1; // these are drawn at full size, sharper than the game usually manages; compare them with the Pi's
+    for (int i = 0; i < playtest::PICS; i++) { std::string n = playtest::picture(i); [self photograph:n]; }
     _still = nil; gfx.res = res; gBusy = true; NSTimeInterval began = NSDate.timeIntervalSinceReferenceDate;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ // the rules of the game, as fast as they will go, with nothing drawn
         roomCheck(testSay); playtest::feel(testSay); playtest::turns(testSay); playtest::scenery(testSay); playtest::lines(testSay); playtest::sets(testSay); int done = playtest::story(testSay, 0, int(CHAPTERS.size())); testSay(playtest::fmt("story %d of %d chapters", done, int(CHAPTERS.size()))); testSay(playtest::fmt("time logic took %.0f s", NSDate.timeIntervalSinceReferenceDate - began));
         dispatch_async(dispatch_get_main_queue(), ^{ gVoiceVol = voice; gSfxVol = sfxs; gMusicVol = tune; gBusy = false; self->_last = 0; if (gAway && !self->_active) { testSay("finished behind the screensaver, speed and sound not measured"); _exit(0); } [self startAudio]; testSay(playtest::fmt("sound engine %s", self->_audio.isRunning ? "running" : "NOT RUNNING")); }); });
+}
+- (void)photograph:(const std::string &)n { // draws once without the screen and saves the picture
+    if (!_still) { MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:_layer.pixelFormat width:_w height:_h mipmapped:NO]; d.usage = MTLTextureUsageRenderTarget; d.storageMode = MTLStorageModePrivate; _still = [_gpu newTextureWithDescriptor:d]; }
+    std::vector<uint8_t> px(size_t(_w) * _h * 4), row(size_t(_w) * 3); game.draw(); glReadPixels(0, 0, _w, _h, GL_RGBA, GL_UNSIGNED_BYTE, px.data()); GLenum e = glGetError();
+    if (FILE *f = fopen([testDir() stringByAppendingPathComponent:[NSString stringWithFormat:@"%s.ppm", n.c_str()]].UTF8String, "wb")) { fprintf(f, "P6\n%d %d\n255\n", _w, _h); for (int y = _h - 1; y >= 0; y--) { for (int x = 0; x < _w; x++) memcpy(&row[x * 3], &px[(size_t(y) * _w + x) * 4], 3); fwrite(row.data(), 1, row.size(), f); } fclose(f); }
+    testSay(playtest::fmt("picture %s, Metal errors %x", n.c_str(), e));
+}
+- (void)photographLive { // the outdoor views again, at the size the game settled on there: this is what the player sees. Saved as live-*.ppm
+    static const struct { int spot, view; } at[] = {{0, 0}, {1, 2}, {6, 1}, {5, 7}}; const float res = gfx.res; if (game.cur >= 0) game.finishAct(false, ""); // roof and night borrow the size of the two missions outdoors
+    for (auto &a : at) { gfx.res = _live[a.spot] > 0 ? _live[a.spot] : .57f; const std::string n = playtest::picture(a.view); [self photograph:"live-" + n]; testSay(playtest::fmt("live picture live-%s was drawn at %d%%, %dx%d", n.c_str(), int(gfx.res * 100 + .5f), int(gfx.w * gfx.res) & ~7, int(gfx.h * gfx.res) & ~3)); }
+    gfx.res = res; _still = nil;
 }
 - (void)startAudio {
     if (!_audio) {
@@ -116,33 +126,22 @@ std::string platformAsset(const char *n) { return std::string(NSBundle.mainBundl
 - (void)tick:(CADisplayLink *)link {
     if (!_active || gBusy) return;
     CFTimeInterval now = link.timestamp; float dt = _last > 0 ? (float)(now - _last) : 1 / 60.f; _last = now; dt = clampf(dt, 1 / 120.f, 1 / 15.f);
-    static const int spots[] = {0, 2, 3, 5, 6}; static double shown = 0; static int spot = -1; if (gTest) { shown += dt; int at = MIN(int(shown / 12), 7); if (at != spot) { spot = at; if (at == 5 || at == 6) { playtest::jumpTo(at == 5 ? ST_HUNT : ST_RESCUE); game.hurry = false; } else if (at < 5) { playtest::picture(spots[at]); game.screen = Screen::Play; } else { testSay("finished"); gTest = NO; if (gAway) _exit(0); } } }
+    static const int spots[] = {0, 2, 3, 5, 6}; static double shown = 0; static int spot = -1; if (gTest) { shown += dt; int at = MIN(int(shown / 12), 7); if (at != spot) { spot = at; if (at == 5 || at == 6) { playtest::jumpTo(at == 5 ? ST_HUNT : ST_RESCUE); game.hurry = false; } else if (at < 5) { playtest::picture(spots[at]); game.screen = Screen::Play; } else { [self photographLive]; testSay("finished"); gTest = NO; if (gAway) _exit(0); } } }
     static playtest::Pilot pilot; static int steps = 0; Pad pad = gTest && spot >= 5 ? pilot.step(steps++) : gMeasure ? Pad() : [self readPad]; CFTimeInterval began = CACurrentMediaTime();
     if (gMeasure) { static double t = 0; t += dt; bool tap = fmod(t, .8) < .15; if (game.screen != Screen::Play) pad.a = tap; else { game.tut = 99; pad.ly = 1; pad.r2 = t > 6 && !(game.p.move != Move::Swing && !game.p.released); pad.a = game.p.move == Move::Ground && tap; } }
-    game.frame(pad, dt); BOOL title = game.screen == Screen::Title; if (self.controllerUserInteractionEnabled != title) self.controllerUserInteractionEnabled = title;
+    // At 30 pictures a second the game still moves in steps of a 60th, so every jump and swing is the same. A press counts in the first step only.
+    if (_pace.slow) game.frame(pad, dt / 2);
+    game.frame(pad, _pace.slow ? dt / 2 : dt); BOOL title = game.screen == Screen::Title; if (self.controllerUserInteractionEnabled != title) self.controllerUserInteractionEnabled = title;
     game.draw();
     metalPresent(_drawable); _drawable = nil;
-    // Hold the frame rate by changing the internal resolution. If even the smallest size misses 60, run at a steady 30 with a sharper picture.
-    _cpu += CACurrentMediaTime() - began; _work += dt; if (++_frames < (_half ? 30 : 45)) return;
-    double avg = _work / _frames, want = _half ? 1 / 30.0 : 1 / 60.0, cpu = _cpu / _frames * 1000; _work = _cpu = 0; _frames = 0;
-    if (gMeasure) { char s[96]; snprintf(s, 96, "%.1f fps, picture %d%%, code %.1f ms, %d draws", 1 / avg, int(gfx.res * 100 + .5f), cpu, gfx.drawCalls); game.meter = s; }
-    if (gTest) { testSay(playtest::fmt("speed place %d: %.1f fps, picture %d%%, code %.1f ms, %d draws, loudest sound %.2f", spot, 1 / avg, int(gfx.res * 100 + .5f), cpu, gfx.drawCalls, gLoud)); gLoud = 0; }
-    // Sharpness follows the speed. (Code time is no guide: once frames queue up it reads 16 ms, just waiting for the screen.)
-    // Every change gets one reading to settle. 30 fps is the last resort, for places that stay under about 42; after a while it tries 60 again.
-    static int place = -2, settle = 0, misses = 0, held = 0, patience = 10; static float ceiling = 1; const float least = .50f;
-    if (game.inRoom != place) { place = game.inRoom; ceiling = 1; _good = misses = held = 0; patience = 10; settle = 1; if (_half) { _half = NO; gfx.res = .65f; _link.preferredFramesPerSecond = 60; } gfx.res = MIN(gfx.res, place >= 0 ? .69f : .57f); } // about where each settles, so nobody waits for it to get there
-    else if (settle > 0) settle--;
-    else if (_half && ++held >= patience) { held = misses = _good = 0; patience = MIN(patience * 2, 60); _half = NO; ceiling = .7f; gfx.res = .55f; settle = 1; _link.preferredFramesPerSecond = 60; }
-    else {
-        bool miss = avg > want * 1.08; if (!miss) misses = 0;
-        if (miss) {
-            _good = 0;
-            if (gfx.res > least + .01f) { ceiling = MAX(least, gfx.res - .04f); gfx.res = MAX(least, gfx.res - (avg > want * 1.25 ? .12f : .08f)); settle = 1; }
-            else if (!_half && avg > want * 1.42 && ++misses >= 4) { held = 0; _half = YES; ceiling = gfx.res = .85f; settle = 1; _link.preferredFramesPerSecond = 30; }
-        } else if (++_good > 6 && gfx.res < ceiling) { gfx.res = MIN(ceiling, gfx.res + .04f); _good = 0; }
-        else if (_good > 20 && ceiling < 1) { ceiling = MIN(1.f, ceiling + .04f); _good = 0; } // one slow moment should not cost sharpness for good
-    }
-    static int n = 0; if (++n % 12 == 1) NSLog(@"Tallwind: %.1f fps, scale %.2f, %d calls", 1 / avg, gfx.res, gfx.drawCalls);
+    // The picture is as large as the chip can manage in time, see src/pace.h. (Code time is no guide: once pictures queue up it reads 16 ms, just waiting for the screen.)
+    const float chip = float(metalBusy()); const BOOL slow = _pace.slow; _pace.step(chip, dt, game.inRoom >= 0, game.sharper); gfx.res = _pace.res; if (slow != _pace.slow) _link.preferredFramesPerSecond = _pace.slow ? 30 : 60;
+    if (gTest && spot >= 0 && spot < 7) _live[spot] = _live[spot] > 0 ? _live[spot] * .95f + gfx.res * .05f : gfx.res;
+    _cpu += CACurrentMediaTime() - began; _work += dt; _chip += chip; if (++_frames < (_pace.slow ? 30 : 45)) return;
+    double avg = _work / _frames, cpu = _cpu / _frames * 1000, busy = _chip / _frames; _work = _cpu = _chip = 0; _frames = 0; const int W = int(gfx.w * gfx.res) & ~7, H = int(gfx.h * gfx.res) & ~3;
+    if (gMeasure) { char s[96]; snprintf(s, 96, "%.1f fps, picture %d%%, chip %.1f ms, code %.1f ms, %d draws", 1 / avg, int(gfx.res * 100 + .5f), busy, cpu, gfx.drawCalls); game.meter = s; }
+    if (gTest) { testSay(playtest::fmt("speed place %d: %.1f fps, picture %d%%, code %.1f ms, %d draws, loudest sound %.2f, chip %.1f ms, %dx%d", spot, 1 / avg, int(gfx.res * 100 + .5f), cpu, gfx.drawCalls, gLoud, busy, W, H)); gLoud = 0; }
+    static int n = 0; if (++n % 12 == 1) NSLog(@"Tallwind: %.1f fps, %dx%d, chip %.1f ms, %d calls", 1 / avg, W, H, busy, gfx.drawCalls);
 }
 @end
 
