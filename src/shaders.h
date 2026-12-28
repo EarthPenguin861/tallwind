@@ -278,7 +278,7 @@ static const char* GATHER_F = R"(
 in vec2 vUv;out vec4 o;uniform sampler2D uT,uH;uniform highp sampler2D uD;uniform vec2 uSize,uAside,uTan;uniform vec3 uEye,uF,uR,uU,uStep;uniform vec4 uHim;uniform mat4 uWas;uniform float uNew;
 void main(){vec2 q=vUv*uSize+uAside,c=clamp(floor(q),vec2(0.),uSize-1.),e=c+.5-q;ivec2 i=ivec2(c),m=ivec2(uSize)-1,x=ivec2(1,0),y=ivec2(0,1);const float N=.15,F=3000.;
  vec3 a=texelFetch(uT,i,0).rgb,b=texelFetch(uT,min(i+x,m),0).rgb,d=texelFetch(uT,max(i-x,ivec2(0)),0).rgb,g=texelFetch(uT,min(i+y,m),0).rgb,h=texelFetch(uT,max(i-y,ivec2(0)),0).rgb;
- vec3 lo=min(a,min(min(b,d),min(g,h))),hi=max(a,max(max(b,d),max(g,h))),now=a+((e.x<0.?b:d)-a)*abs(e.x)+((e.y<0.?g:h)-a)*abs(e.y),t=hi-lo;float busy=max(t.r,max(t.g,t.b));
+ vec3 lo=min(a,min(min(b,d),min(g,h))),hi=max(a,max(max(b,d),max(g,h))),now=a+((e.x<0.?b:d)-a)*abs(e.x)+((e.y<0.?g:h)-a)*abs(e.y),t=hi-lo;float busy=max(t.r,max(t.g,t.b));a=clamp(a+(a*4.-b-d-g-h)*.15,lo-t*.1,hi+t*.1);
  float z=texelFetch(uD,i,0).r;if(busy>.07)z=min(z,min(min(texelFetch(uD,min(i+x,m),0).r,texelFetch(uD,max(i-x,ivec2(0)),0).r),min(texelFetch(uD,min(i+y,m),0).r,texelFetch(uD,max(i-y,ivec2(0)),0).r))); // an outline moves with whatever is in front
  z=N*F/(F-z*(F-N));vec2 s=vUv*2.-1.;vec3 p=uEye+(uF+uR*s.x*uTan.x+uU*s.y*uTan.y)*z;float k=.03+.17*exp(-dot(e,e)*4.);if(length(p-uHim.xyz)<uHim.w&&p.y>uHim.y-.94){p-=uStep;k=max(k,.4);} // he moves, and the ground under him does not; his limbs also move by themselves, so old pictures count for less
  vec4 w=uWas*vec4(p,1.);vec2 u=w.xy/w.w*.5+.5;if(uNew>.5||w.w<.1||any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.)))){o=vec4(now,1.);return;}
@@ -289,12 +289,13 @@ void main(){vec2 q=vUv*uSize+uAside,c=clamp(floor(q),vec2(0.),uSize-1.),e=c+.5-q
 )";
 static const char* COPY_F = "in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uS;void main(){o=vec4(texture(uT,min(vUv*uS,uS-vec2(.0004,.0007))).rgb,1.);}";
 static const char* POST_F = R"(
-in vec2 vUv;out vec4 o;uniform sampler2D uT,uB,uA;uniform float uAo;uniform float uBlur,uDim,uSat;uniform vec2 uS,uFx;uniform vec4 uFlash;
-// Smooths stair-steps: find the direction of the edge from the corners' brightness, then blend along it.
+in vec2 vUv;out vec4 o;uniform sampler2D uT,uB,uA;uniform float uAo;uniform float uCrisp;uniform float uBlur,uDim,uSat;uniform vec2 uS,uFx;uniform vec4 uFlash;
+// Smooths stair-steps: find the direction of the edge from the corners' brightness, then blend along it. Everything that is not an edge, the grain of
+// walls and cloth, is made a little crisper instead, with the same readings.
 vec3 smoothed(vec2 u,vec2 lim,vec3 m){const vec3 L=vec3(.3,.59,.11);float a=dot(texture(uT,min(u+uFx*vec2(-.5,-.5),lim)).rgb,L),b=dot(texture(uT,min(u+uFx*vec2(.5,-.5),lim)).rgb,L),c=dot(texture(uT,min(u+uFx*vec2(-.5,.5),lim)).rgb,L),d=dot(texture(uT,min(u+uFx*vec2(.5,.5),lim)).rgb,L),e=dot(m,L);
- float lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));if(hi-lo<max(.03,hi*.10))return m;
+ float lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));float grain=e-(a+b+c+d)*.25;if(hi-lo<max(.03,hi*.10))return m+grain*uCrisp;
  vec2 g=vec2(c+d-a-b,a+c-b-d);g=vec2(g.x,-g.y);g*=1./(min(abs(g.x),abs(g.y))+max((a+b+c+d)*.03,.008));g=clamp(vec2(g.x,-g.y),-6.,6.)*uFx;
- vec3 p=.5*(texture(uT,min(u-g*.167,lim)).rgb+texture(uT,min(u+g*.167,lim)).rgb),q=p*.5+.25*(texture(uT,min(u-g*.5,lim)).rgb+texture(uT,min(u+g*.5,lim)).rgb);float k=dot(q,L);return k<lo||k>hi?p:q;}
+ vec3 p=.5*(texture(uT,min(u-g*.167,lim)).rgb+texture(uT,min(u+g*.167,lim)).rgb),q=p*.5+.25*(texture(uT,min(u-g*.5,lim)).rgb+texture(uT,min(u+g*.5,lim)).rgb);float k=dot(q,L);float back=clamp(k+grain*uCrisp*.2,lo,hi)-k;return k<lo||k>hi?p:q+back;}
 void main(){vec2 p=vUv-.5;float r=dot(p,p);vec2 lim=uS-vec2(.0012,.002);vec3 c=texture(uT,min(vUv*uS,lim)).rgb;if(uFx.x>0.)c=smoothed(vUv*uS,lim,c);
  if(uBlur>.01){vec2 s=p*uBlur*r*r*.085;for(int i=1;i<4;i++)c+=texture(uT,min((vUv-s*float(i))*uS,lim)).rgb;c*=.25;}
  {float a=texture(uA,min(vUv*uS,lim)).r,b=dot(c,vec3(.3,.59,.11));a=mix(1.,a,uAo*(1.-.65*smoothstep(.45,.95,b)));c*=vec3(a,mix(a,1.,.03),mix(a,1.,.07));}
