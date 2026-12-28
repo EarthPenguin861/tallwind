@@ -2,7 +2,7 @@
 static const char* GL_HEAD = "#version 300 es\nprecision highp float;precision highp int;precision highp sampler2DShadow;precision mediump sampler3D;precision mediump sampler2DArray;\n";
 // Shared by everything lit: sky colour, fog, two shadow maps, a simple surrounding for reflections.
 static const char* GL_LIT = R"(
-uniform vec3 uEye,uSun,uSunCol,uZen,uHor,uAmb;uniform float uFog,uLights,uExp,uClock;
+uniform vec3 uEye,uSun,uSunCol,uZen,uHor,uAmb;uniform float uFog,uLights,uExp,uClock,uKeen;
 uniform mat4 uFar,uNear;uniform sampler2DShadow uFarT,uNearT;uniform highp sampler2D uNearD;uniform vec2 uPen;uniform sampler2D uNoise;uniform sampler2DArray uSurf,uNrm;uniform sampler3D uGrain;
 vec3 skyc(vec3 d){float h=max(d.y,0.);vec3 c=mix(uHor,uZen,1.-exp(-h*3.4));float s=max(dot(d,uSun),0.);
  return c+uSunCol*(pow(s,5.)*.07+pow(s,48.)*.16);}
@@ -52,7 +52,7 @@ float fine(vec2 p){
 #ifdef NOFINE
  return 0.;
 #endif
- return texture(uNoise,T2*p*.271).r*.5+texture(uNoise,T1*p*1.37).g*.5-.5;}
+ float g=texture(uNoise,T2*p*.271).r*.5-.25,k=smoothstep(.022,.030,gl_FragCoord.w);if(k>0.)g+=(texture(uNoise,T1*p*1.37).g*.5-.25)*k;return g;} // the finer half is smaller than a pixel from 45 m on (w is 1 / distance)
 vec3 mottle(vec3 c,vec2 big,float g,float k){return c*max(1.+k*(big.x*.62+g*.46),.2)*(1.+k*big.y*vec3(.16,.01,-.17));}
 vec3 mottle3(vec3 c,vec3 p,float k){
 #ifdef NOGRAIN
@@ -78,11 +78,12 @@ vec3 relief(vec2 u,float l,vec2 big){
 #ifdef NOBUMP
  return vec3(0.,0.,.93);
 #endif
+ float near=smoothstep(.024,.034,gl_FragCoord.w);if(near<=0.)return vec3(0.,0.,.93); // cracks are too thin to see beyond 42 m
  float n=big.y+.5,k=smoothstep(.02,.17,big.x*.6-big.y*.8),w;vec4 q=twin(u,8.,n,w);vec3 t;
 #ifdef PICK
  if(w<.004)t=texture(uNrm,vec3(q.xy,l)).rgb;else if(w>.996)t=texture(uNrm,vec3(q.zw,l)).rgb;else
 #endif
- t=mix(texture(uNrm,vec3(q.xy,l)).rgb,texture(uNrm,vec3(q.zw,l)).rgb,w);return vec3((t.xy*2.-1.)*mix(.38,1.,k),mix(1.,t.z,.18+.82*k));}
+ t=mix(texture(uNrm,vec3(q.xy,l)).rgb,texture(uNrm,vec3(q.zw,l)).rgb,w);return vec3((t.xy*2.-1.)*mix(.38,1.,k)*near,mix(.93,mix(1.,t.z,.18+.82*k),near));}
 float h21(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 )";
 static const char* CITY_V = R"(
@@ -98,7 +99,7 @@ void main(){vec3 n=normalize(vN),c=vC,v=vP-uEye;float dist=length(v);v/=dist;int
  vec2 at=abs(n.y)>.5?vP.xz:vec2(abs(n.x)>.5?vP.z+vP.x*.37:vP.x+vP.z*.37,vP.y);vec2 big=patches(at);float grime=clamp(big.x+.5,0.,1.),gr=fine(at);
 #ifdef WALL
  {
-  bool zx=abs(n.x)>.5;float along=zx?vP.z:vP.x,vt=zx?v.z:v.x,vn=max(-dot(v,n),.12);vec2 st=vec2(along,vP.y),id=floor(vUv),f=vUv-id,w=clamp(fwidth(vUv)*.75,.001,.5);iw=.5/w;
+  bool zx=abs(n.x)>.5;float along=zx?vP.z:vP.x,vt=zx?v.z:v.x,vn=max(-dot(v,n),.12);vec2 st=vec2(along,vP.y),id=floor(vUv),f=vUv-id,w=clamp(fwidth(vUv)*uKeen,.001,.5);iw=.5/w;
   float seed=float(vM.y),wm=max(w.x,w.y),r=h21(id+seed*7.13),r2=fract(r*57.31),near=1.-smoothstep(.10,.38,wm),fine=1.-smoothstep(.030,.085,wm);bool shop=id.y<.5&&m!=1;
   vec2 a,b;if(shop){a=vec2(.06,.10);b=vec2(.94,.70);}else if(m==1){a=vec2(.026,.19);b=vec2(.974,.985);}else if(m==2){a=vec2(.24,.24);b=vec2(.76,.82);}else if(m==3){a=vec2(.31,.24);b=vec2(.69,.80);}else{a=vec2(.02,.36);b=vec2(.98,.88);}
   vec4 tx=m==1?vec4(.36,.5,.5,.5):m==3?surf(st*vec2(.345,.513),0.,big.y+.5):m==4?texture(uSurf,vec3(st*.4,7.)):surf(st*.19,1.,big.y+.5);
@@ -271,14 +272,30 @@ void main(){ivec2 at=ivec2(gl_FragCoord.xy)*2,size=textureSize(uD,0);float d=tex
  float a=1.-sum/float(uN);a=mix(a*(.45+.55*a),1.,smoothstep(70.,165.,z));o=vec4(a,1./(1.+z*.12),0.,1.);}
 )";
 static const char* AOB_F = "in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uPx,uS;void main(){vec2 u=vUv*uS,lim=uS-uPx;float g=texture(uT,u).g,s=0.,w=0.;for(int i=0;i<4;i++){vec2 t=texture(uT,min(u+uPx*(vec2(i&1,i>>1)*2.-1.5),lim)).rg;float k=1./(.02+abs(t.g-g));s+=t.r*k;w+=k;}o=vec4(s/w,g,0.,1.);}";
+// Gathers several pictures into a larger one. Each is drawn a fraction of a pixel aside from the last, so together they hold more detail than one.
+// Where the old picture no longer fits the new one (something moved, or came out from behind a wall), the old colours are pulled back to the new.
+static const char* GATHER_F = R"(
+in vec2 vUv;out vec4 o;uniform sampler2D uT,uH;uniform highp sampler2D uD;uniform vec2 uSize,uAside,uTan;uniform vec3 uEye,uF,uR,uU,uStep;uniform vec4 uHim;uniform mat4 uWas;uniform float uNew;
+void main(){vec2 q=vUv*uSize+uAside,c=clamp(floor(q),vec2(0.),uSize-1.),e=c+.5-q;ivec2 i=ivec2(c),m=ivec2(uSize)-1,x=ivec2(1,0),y=ivec2(0,1);const float N=.15,F=3000.;
+ vec3 a=texelFetch(uT,i,0).rgb,b=texelFetch(uT,min(i+x,m),0).rgb,d=texelFetch(uT,max(i-x,ivec2(0)),0).rgb,g=texelFetch(uT,min(i+y,m),0).rgb,h=texelFetch(uT,max(i-y,ivec2(0)),0).rgb;
+ vec3 lo=min(a,min(min(b,d),min(g,h))),hi=max(a,max(max(b,d),max(g,h))),now=a+((e.x<0.?b:d)-a)*abs(e.x)+((e.y<0.?g:h)-a)*abs(e.y),t=hi-lo;float busy=max(t.r,max(t.g,t.b));a=clamp(a+(a*4.-b-d-g-h)*.15,lo-t*.1,hi+t*.1);
+ float z=texelFetch(uD,i,0).r;if(busy>.07)z=min(z,min(min(texelFetch(uD,min(i+x,m),0).r,texelFetch(uD,max(i-x,ivec2(0)),0).r),min(texelFetch(uD,min(i+y,m),0).r,texelFetch(uD,max(i-y,ivec2(0)),0).r))); // an outline moves with whatever is in front
+ z=N*F/(F-z*(F-N));vec2 s=vUv*2.-1.;vec3 p=uEye+(uF+uR*s.x*uTan.x+uU*s.y*uTan.y)*z;float k=.03+.17*exp(-dot(e,e)*4.);if(length(p-uHim.xyz)<uHim.w&&p.y>uHim.y-.94){p-=uStep;k=max(k,.4);} // he moves, and the ground under him does not; his limbs also move by themselves, so old pictures count for less
+ vec4 w=uWas*vec4(p,1.);vec2 u=w.xy/w.w*.5+.5;if(uNew>.5||w.w<.1||any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.)))){o=vec4(now,1.);return;}
+ vec3 was=texture(uH,u).rgb;
+ if(busy>.07){vec2 S=vec2(textureSize(uH,0)),j=u*S-.5,k=floor(j),f=j-k,r=1.-f,w0=-.5*f*r*r,w3=-.5*f*f*r,w2=((-1.5*f+2.)*f+.5)*f,v=1.-w0-w3;vec2 M=(k+.5+w2/v)/S,A=(k-.5)/S,B=(k+2.5)/S;
+  float n0=v.x*v.y,n1=w0.x*v.y,n2=w3.x*v.y,n3=v.x*w0.y,n4=v.x*w3.y;was=(texture(uH,M).rgb*n0+texture(uH,vec2(A.x,M.y)).rgb*n1+texture(uH,vec2(B.x,M.y)).rgb*n2+texture(uH,vec2(M.x,A.y)).rgb*n3+texture(uH,vec2(M.x,B.y)).rgb*n4)/(n0+n1+n2+n3+n4);}
+ vec3 fit=clamp(was,lo-t*.12-.008,hi+t*.12+.008);was=abs(was-fit);float wrong=smoothstep(.02,.14,max(was.r,max(was.g,was.b)));o=vec4(mix(mix(fit,mix(a,now,step(.39,k)),k),now,wrong),1.);} // where the old picture is wrong, the new one alone, blended smoothly
+)";
 static const char* COPY_F = "in vec2 vUv;out vec4 o;uniform sampler2D uT;uniform vec2 uS;void main(){o=vec4(texture(uT,min(vUv*uS,uS-vec2(.0004,.0007))).rgb,1.);}";
 static const char* POST_F = R"(
-in vec2 vUv;out vec4 o;uniform sampler2D uT,uB,uA;uniform float uAo;uniform float uBlur,uDim,uSat;uniform vec2 uS,uFx;uniform vec4 uFlash;
-// Smooths stair-steps: find the direction of the edge from the corners' brightness, then blend along it.
+in vec2 vUv;out vec4 o;uniform sampler2D uT,uB,uA;uniform float uAo;uniform float uCrisp;uniform float uBlur,uDim,uSat;uniform vec2 uS,uFx;uniform vec4 uFlash;
+// Smooths stair-steps: find the direction of the edge from the corners' brightness, then blend along it. Everything that is not an edge, the grain of
+// walls and cloth, is made a little crisper instead, with the same readings.
 vec3 smoothed(vec2 u,vec2 lim,vec3 m){const vec3 L=vec3(.3,.59,.11);float a=dot(texture(uT,min(u+uFx*vec2(-.5,-.5),lim)).rgb,L),b=dot(texture(uT,min(u+uFx*vec2(.5,-.5),lim)).rgb,L),c=dot(texture(uT,min(u+uFx*vec2(-.5,.5),lim)).rgb,L),d=dot(texture(uT,min(u+uFx*vec2(.5,.5),lim)).rgb,L),e=dot(m,L);
- float lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));if(hi-lo<max(.03,hi*.10))return m;
+ float lo=min(e,min(min(a,b),min(c,d))),hi=max(e,max(max(a,b),max(c,d)));float grain=e-(a+b+c+d)*.25;if(hi-lo<max(.03,hi*.10))return m+grain*uCrisp;
  vec2 g=vec2(c+d-a-b,a+c-b-d);g=vec2(g.x,-g.y);g*=1./(min(abs(g.x),abs(g.y))+max((a+b+c+d)*.03,.008));g=clamp(vec2(g.x,-g.y),-6.,6.)*uFx;
- vec3 p=.5*(texture(uT,min(u-g*.167,lim)).rgb+texture(uT,min(u+g*.167,lim)).rgb),q=p*.5+.25*(texture(uT,min(u-g*.5,lim)).rgb+texture(uT,min(u+g*.5,lim)).rgb);float k=dot(q,L);return k<lo||k>hi?p:q;}
+ vec3 p=.5*(texture(uT,min(u-g*.167,lim)).rgb+texture(uT,min(u+g*.167,lim)).rgb),q=p*.5+.25*(texture(uT,min(u-g*.5,lim)).rgb+texture(uT,min(u+g*.5,lim)).rgb);float k=dot(q,L);float back=clamp(k+grain*uCrisp*.2,lo,hi)-k;return k<lo||k>hi?p:q+back;}
 void main(){vec2 p=vUv-.5;float r=dot(p,p);vec2 lim=uS-vec2(.0012,.002);vec3 c=texture(uT,min(vUv*uS,lim)).rgb;if(uFx.x>0.)c=smoothed(vUv*uS,lim,c);
  if(uBlur>.01){vec2 s=p*uBlur*r*r*.085;for(int i=1;i<4;i++)c+=texture(uT,min((vUv-s*float(i))*uS,lim)).rgb;c*=.25;}
  {float a=texture(uA,min(vUv*uS,lim)).r,b=dot(c,vec3(.3,.59,.11));a=mix(1.,a,uAo*(1.-.65*smoothstep(.45,.95,b)));c*=vec3(a,mix(a,1.,.03),mix(a,1.,.07));}

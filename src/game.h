@@ -59,7 +59,7 @@ struct Game {
     int inRoom = -1, doorTo = -1, use = U_NONE, useAt = -1, lookAt = 0, askPick = 0, codeAt = 0, notePick = 0, roomLit = -1, findTime = -1; float doorT = 0, senseT = 99, quietT = 0, stillT = 0, lookT = 0, lookYaw = 0, lookPitch = 0, codeBad = 0, ghostDt = 0; char codeTry[4] = {}; bool leaving = false, turnedIt = false, askBad = false, askRight = false, sureT = false, flipIt = false;
     std::vector<uint8_t> found, unlocked, solved, visited; std::vector<V3> findLight;   // finds read, locks opened, questions answered, places entered
     std::string meter; int tut = 0, tutCount = 0; float trauma = 0, warn = 0; V3 lastSafe; V3 scarf[2][9], scarfV[2][9]; V3 zipSpot; bool zipOk = false; float zipA = 0, noAnchor = 0;
-    int wear[7] = {}; /* see wardrobe.h */ bool invertY = false, easy = false; float sens = 1; int todPick = -1; bool saveDirty = false; float saveT = 0; Rng rng{4242};
+    int wear[7] = {}; /* see wardrobe.h */ bool invertY = false, easy = false, sharper = false; /* 30 pictures a second, each larger */ float sens = 1; int todPick = -1; bool saveDirty = false; float saveT = 0; Rng rng{4242};
     // the suit left lying somewhere, see suit.cpp
     bool suitOff = false, rolled = false, fetching = false, r3Used = false, freshLoad = false; int suitRoom = -1, fetchIn = -1, rolls = 0, forceLuck = -1; /* tests: 0 never, 1 always */ V3 suitAt; float suitYaw = 0, r3T = 0, spareT = 0, awayT = 0, takeT = 0; Hunt hunt; Rng luck{1};
     bool gone() const { return hunt.on && !(hunt.kind == F_APEX && hunt.step > hunt.clues); } bool pileHere() const { return suitOff && !gone() && suitRoom == inRoom; } bool unnoticed() const; static bool needsSuit(const Stage& s); Sight sightOn(const Foe& f) const; void stepDuped(Foe& f, float dt);

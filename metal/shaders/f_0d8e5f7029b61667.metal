@@ -17,17 +17,18 @@ struct U
     float uLights;
     float uExp;
     float uClock;
+    float uKeen;
     float4x4 uFar;
     float4x4 uNear;
     float2 uPen;
 };
 
-struct f_9876dbeba52e1622_out
+struct f_0d8e5f7029b61667_out
 {
     float4 o [[color(0)]];
 };
 
-struct f_9876dbeba52e1622_in
+struct f_0d8e5f7029b61667_in
 {
     float3 vP [[user(locn0)]];
 };
@@ -60,9 +61,9 @@ float4 tone(thread float3& c, constant U& _36)
     return float4(sqrt(fast::clamp(c, float3(0.0), float3(1.0))), 0.0);
 }
 
-fragment f_9876dbeba52e1622_out f_9876dbeba52e1622(f_9876dbeba52e1622_in in [[stage_in]], constant U& _36 [[buffer(0)]], texture2d<float> uNoise [[texture(3)]], sampler uNoiseSmplr [[sampler(3)]])
+fragment f_0d8e5f7029b61667_out f_0d8e5f7029b61667(f_0d8e5f7029b61667_in in [[stage_in]], constant U& _36 [[buffer(0)]], texture2d<float> uNoise [[texture(3)]], sampler uNoiseSmplr [[sampler(3)]])
 {
-    f_9876dbeba52e1622_out out = {};
+    f_0d8e5f7029b61667_out out = {};
     float3 v = in.vP - _36.uEye;
     float d = length(v);
     v /= float3(d);

@@ -3,6 +3,7 @@
 #include <map>
 #include <array>
 #include <atomic>
+#include <mutex>
 #include <algorithm>
 #include <unordered_map>
 #include <cstring>
@@ -22,6 +23,7 @@ struct Loc { std::string name; int type = 0, count = 0, v = -1, f = -1, unit = 0
 struct Prog { const MFunc *v = nullptr, *f = nullptr; id<MTLFunction> vf, ff; std::vector<uint8_t> vb, fb; bool vd = true, fd = true; std::vector<Loc> loc; std::unordered_map<std::string, int> at; int flip = -1; struct Use { int at, loc; bool sampler; }; std::vector<Use> tex; }; // slot in the shader, uniform that names its unit
 id<MTLDevice> dev; id<MTLLibrary> lib; id<MTLCommandQueue> queue; id<MTLCommandBuffer> cb, last; id<MTLRenderCommandEncoder> enc; dispatch_semaphore_t slots; MTLPixelFormat screenFmt;
 id<MTLTexture> (^nextScreen)(void); id<MTLTexture> screenTex; std::atomic<int> errors{0};
+std::atomic<double> busy{0}; std::mutex clockLock; double lastEnd = 0; std::vector<MetalLap> passes; // how long the chip worked, by its own clock
 std::vector<Buf> bufs(1); std::vector<Tex> texs(1); std::vector<Sampling> samps(1); std::vector<Vao> vaos(1); std::vector<Fbo> fbos(1); std::vector<Prog> progs(1);
 GLuint cur = 0, encFbo = 0, prog = 0, vao = 0, arrayBuf = 0, units[16] = {}, unitSamp[16] = {}; int unit = 0;
 struct State { bool depthTest = false, depthWrite = true, blend = false, scissor = false, cull = false, offset = false; GLenum depthFunc = GL_LEQUAL, sc = GL_ONE, dc = GL_ZERO, sa = GL_ONE, da = GL_ZERO, front = GL_CCW; float factor = 0, amount = 0; int vp[4] = {}, sr[4] = {}; float bg[4] = {}; } st;
@@ -46,9 +48,12 @@ bool begin() { // the pass for the bound framebuffer
     f.clearC = f.clearD = f.drop = false; f.begun = true; encFbo = cur; enc = [cb renderCommandEncoderWithDescriptor:d]; memset((void*)&has, 0, sizeof has); has.cull = has.front = has.offset = -1; has.vp[2] = has.sr[2] = -1; return enc != nil;
 }
 void settle() { Fbo& f = fbos[cur]; if (f.clearC || f.clearD) begin(); } // a clear that nothing was drawn on still has to happen
+double worked(id<MTLCommandBuffer> b) { // milliseconds, not counting what overlaps with the work before it
+    std::lock_guard<std::mutex> l(clockLock); const double from = std::max(b.GPUStartTime, lastEnd), ms = std::max(0., b.GPUEndTime - from) * 1000; lastEnd = std::max(lastEnd, b.GPUEndTime); return ms;
+}
 void send(id<MTLDrawable> d) {
     if (!cb) return; stop(); if (d) [cb presentDrawable:d]; dispatch_semaphore_t s = slots;
-    [cb addCompletedHandler:^(id<MTLCommandBuffer> b) { if (b.error) { errors++; NSLog(@"Bug-Man: Metal: %@", b.error); } dispatch_semaphore_signal(s); }];
+    [cb addCompletedHandler:^(id<MTLCommandBuffer> b) { if (b.error) { errors++; NSLog(@"Bug-Man: Metal: %@", b.error); } const double ms = worked(b); if (ms > 0) busy = ms; dispatch_semaphore_signal(s); }];
     [cb commit]; last = cb; cb = nil;
 }
 MTLBlendFactor factor(GLenum f) { switch (f) { case GL_ZERO: return MTLBlendFactorZero; case GL_SRC_ALPHA: return MTLBlendFactorSourceAlpha; case GL_ONE_MINUS_SRC_ALPHA: return MTLBlendFactorOneMinusSourceAlpha; case GL_DST_ALPHA: return MTLBlendFactorDestinationAlpha; case GL_ONE_MINUS_DST_ALPHA: return MTLBlendFactorOneMinusDestinationAlpha; default: return MTLBlendFactorOne; } }
@@ -129,6 +134,13 @@ const MFunc* find(const std::string& s) { unsigned long long h = 0xcbf29ce484222
 bool metalInit(id<MTLDevice> d, id<MTLLibrary> l, MTLPixelFormat screen) { dev = d; lib = l; screenFmt = screen; queue = [dev newCommandQueue]; slots = dispatch_semaphore_create(FRAMES); return dev && lib && queue; }
 GLuint metalScreen(id<MTLTexture> (^next)(void)) { nextScreen = next; GLuint f; glGenFramebuffers(1, &f); fbos[f].screen = true; return f; }
 void metalPresent(id<MTLDrawable> d) { send(d); }
+double metalBusy() { return busy; }
+void metalLap(const char* name) { // everything since the last call becomes a piece of work of its own, timed without waiting for it; the picture goes on in the next piece
+    if (!cb) return; settle(); stop(); const std::string n = name ? name : "";
+    [cb addCompletedHandler:^(id<MTLCommandBuffer> b) { if (b.error) errors++; const double ms = worked(b); if (n.size()) { std::lock_guard<std::mutex> l(clockLock); passes.push_back({n, ms}); } }];
+    [cb commit]; last = cb; cb = [queue commandBuffer];
+}
+std::vector<MetalLap> metalLaps() { std::lock_guard<std::mutex> l(clockLock); std::vector<MetalLap> v; v.swap(passes); return v; }
 GLuint metalProgram(const std::string& vs, const std::string& fs) {
     Prog p; p.v = find(vs); p.f = find(fs); if (!p.v || !p.f) { errors++; NSLog(@"Bug-Man: a shader is missing from the Metal set, run tools/metal.py: %.120s", (p.v ? fs : vs).c_str()); return 0; }
     p.vf = [lib newFunctionWithName:@(p.v->name)]; p.ff = [lib newFunctionWithName:@(p.f->name)]; if (!p.vf || !p.ff) { errors++; NSLog(@"Bug-Man: %s or %s is not in the library", p.v->name, p.f->name); return 0; }
