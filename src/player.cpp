@@ -27,25 +27,31 @@ void Game::collide(V3& pos, V3& vel, float r, float h, V3* wall, bool* ground) {
 bool Game::findAnchor(V3& best) {
     V3 w = wish(), v = flat(p.vel), h = len(w) > .3f ? norm(w) : len(v) > 4 ? norm(v) : yawDir(camYaw); if (len(w) > .3f && len(v) > 8) h = norm(norm(v) * .3f + h);
     const float reach = inStage(ST_FALL) ? 110.f : has(0, 1) ? 58.f : 46.f; // metres: a thread goes to a wall you can see it hit
-    V3 o = p.pos + V3{0, 1.4f, 0}; float bs = -1e9f; float ground = city.floorAt(p.pos);
+    V3 o = p.pos + V3{0, 1.4f, 0}; float ground = city.floorAt(p.pos);
+    // The best few, best first; the one that wins is moved onto the wall as it is drawn, for ledges and round things stand out from the plain boxes.
+    struct { V3 at; float sc; } top[6]; int n = 0; auto offer = [&](V3 at, float sc) { if (n == 6 && top[5].sc >= sc) return; int i = n < 6 ? n++ : 5; while (i > 0 && top[i - 1].sc < sc) { top[i] = top[i - 1]; i--; } top[i] = {at, sc}; };
+    auto pick = [&] { for (int i = 0; i < n; i++) { V3 q; if (city.skin(o, top[i].at, 3, .8f, q) && len(q - o) > 5) { best = q; return true; } } n = 0; return false; };
     const float yaws[] = {.22f, .45f, .7f, 1.0f, 1.3f}, pitches[] = {.42f, .66f, .9f, 1.12f};
     for (int s = -1; s <= 1; s += 2) for (float y : yaws) for (float q : pitches) {
         V3 d = rotY(h, y * s) * cosf(q); d.y = sinf(q); Hit k = city.ray(o, d, reach, true);
         if (k.box < 0 || k.p.y < o.y + 7 || k.t < 8) continue;
         V3 to = k.p - o; float fwd = dot(to, h), low = k.p.y - ground;
         float sc = -fabsf(k.t - 27) * .045f + fwd * .035f - fabsf(y - .55f) * .5f + (s == p.side ? .8f : 0) + std::min(low, 45.f) * .02f;
-        if (sc > bs) { bs = sc; best = k.p; }
+        offer(k.p, sc);
     }
-    if (bs > -1e8f) return true;
+    if (pick()) return true;
     // Nothing straight ahead: try the upper edges of anything close, and be less picky when the street is coming up fast.
     bool low = p.vel.y < -6 && o.y - ground < 34;
     city.near(o - V3{62, 0, 62}, o + V3{62, 90, 62}, [&](const Box& b, int) {
         if (!b.anchor || b.hi.y < o.y + (low ? 3.5f : 7.f)) return;
         V3 q{clampf(o.x + h.x * 26, b.lo.x, b.hi.x), std::min(b.hi.y - .1f, o.y + 42), clampf(o.z + h.z * 26, b.lo.z, b.hi.z)}; if (q.y < b.lo.y) return;
         float d = len(q - o), f = dot(q - o, h); if (d > (low ? reach + 6 : reach) || d < 6 || f < (low ? -30.f : -6.f)) return; float sc = f * .05f - d * .03f;
-        if (sc > bs && city.ray(o, (q - o) / d, d - .6f).box < 0) { bs = sc; best = q; }
+        if (city.ray(o, (q - o) / d, d - .6f).box < 0) offer(q, sc);
     });
-    return bs > -1e8f;
+    return pick();
+}
+bool Game::farWall(V3& at) const { // the fall from the tower: whatever stands anywhere near, above him if possible
+    const V3 o = p.pos + V3{0,1.4f,0}; float bs = -1e9f; for (int i = 0; i < 24; i++) for (float q : {.9f, .6f, .3f, 0.f, -.3f}) { V3 d = yawDir(camYaw + i * PI / 12) * cosf(q); d.y = sinf(q); const Hit h = city.ray(o, d, 260, true); if (h.box < 0 || h.t < 8) continue; const float sc = q * 60 - h.t * .4f + dot(d, yawDir(camYaw)) * 30; V3 s; if (sc > bs && city.skin(o, h.p, 3, .8f, s)) { bs = sc; at = s; } } return bs > -1e8f;
 }
 // A hard turn into a building waits for the corner: run along the face until the way is open, then the turn happens by itself.
 V3 Game::openWay(V3 w, V3 h, float hs) const {
@@ -83,9 +89,9 @@ void Game::startSwing() {
     V3 a; if (grabDrone(.95f)) return; if (!findAnchor(a)) { if (grabDrone(.75f)) return; if (noAnchor <= 0) { noAnchor = .5f; sfx(S_UI, .5f, .6f); } return; }
     V3 o = p.pos + V3{0, 1.2f, 0}, v = flat(p.vel), h = len(v) > 5 ? norm(v) : len(wish()) > .2f ? norm(wish()) : yawDir(camYaw), r = cross(h, {0,1,0}), to = a - o;
     // The line is drawn to the wall, but the arc hangs from a point pulled in over our path, so a swing carries us down the street and not into the building.
-    float lat = dot(to, r), fwd = clampf(dot(to, h), 14, 27), up = clampf(to.y, 15, 34); p.anchor = p.anchorTo = a; p.side = lat > 0 ? -1 : 1;              // next time prefer the other side
+    float lat = dot(to, r), fwd = clampf(dot(to, h), 14, 27), up = clampf(to.y, 15, 34); p.anchor = a; p.arm = lat > 0 ? 1 : 0; p.bent = false; p.reach = len(to); p.side = lat > 0 ? -1 : 1;              // next time prefer the other side
     p.pivot = o + h * fwd + V3{0, up, 0} + r * clampf(lat * .2f, -5, 5);
-    p.ropeMax = up + 14; p.rope = std::max(len(p.pivot - o), p.ropeMax); p.line = 0; p.move = Move::Swing; p.stateT = 0; p.diving = false; p.flipping = false; p.chain++; p.lowArc = false; p.turned = 0; p.peak = 0; p.pulls = 2; p.sling = 0;
+    p.ropeMax = up + 14; p.rope = std::max(len(p.pivot - o), p.ropeMax); p.line = 0; p.move = Move::Swing; p.stateT = 0; p.diving = false; p.flipping = false; p.chain++; p.lowArc = false; p.peak = 0; p.pulls = 2; p.sling = 0;
     if (len(v) < 14) p.vel += h * (14 - len(v)) * .6f; sfx(S_SHOOT, .8f, rng.f(.92f, 1.08f)); if (tut >= 2) tutCount++;
 }
 void Game::endSwing(bool clean) {
@@ -93,8 +99,16 @@ void Game::endSwing(bool clean) {
     if (clean) { p.vel += (norm(p.vel, h) * 2.5f + V3{0, 2.5f, 0}) * (has(0, 2) ? 1.5f : 1.f); if (p.vel.y > 9 && s > 18) { p.vel += h * 1.5f; p.focusBar = std::min(100.f, p.focusBar + 2.5f); p.flipping = rng.f() < .6f; p.roll = 0; } sfx(S_RELEASE, .6f, rng.f(.95f, 1.1f)); }
     float l = len(p.vel); if (l > TOP_SPEED + 2) p.vel *= (TOP_SPEED + 2) / l;
 }
-// Halfway round a hard turn the old wall is behind us: the same thread slides across to something on the new side. No second thread, and the swing carries on.
-void Game::reAnchor() { V3 a; if (!findAnchor(a) || len(a - p.anchorTo) < 4) { p.turned = .5f; return; } V3 h = norm(flat(p.vel), yawDir(p.yaw)); p.side = dot(a - p.pos, cross(h, {0,1,0})) > 0 ? -1 : 1; p.anchorTo = a; p.turned = 0; }
+// The end stays where it stuck until he lets go. With a corner between him and it the thread lies against that corner; if that is not enough, or it would have to stretch, it comes loose.
+void Game::holdThread() {
+    if (p.move != Move::Swing) return; const V3 o = p.pos + V3{0,1.5f,0}, a = p.anchor; p.bent = false; float l = len(a - o); auto open = [&](V3 u, V3 v) { const float d = len(v - u); if (d < .5f) return true; const V3 k = (v - u) / d; return city.ray(u, k, d - .45f).box < 0; };
+    if (!open(o, a)) { const Hit h = city.ray(o, (a - o) / l, l); float best = 1e9f; if (h.box >= 0) { const Box& b = city.boxes[size_t(h.box)];
+            for (int i = 0; i < 8; i++) { V3 c; if (i < 4) { c = {i & 1 ? b.hi.x + .06f : b.lo.x - .06f, 0, i & 2 ? b.hi.z + .06f : b.lo.z - .06f}; const float u = len(flat(c - o)), v = len(flat(a - c)); c.y = mixf(o.y, a.y, u / std::max(u + v, .01f)); if (c.y > b.hi.y || c.y < b.lo.y) continue; }   /* round an upright edge */
+                else { const bool x = i & 1; const float e = x ? (i & 2 ? b.hi.x + .06f : b.lo.x - .06f) : (i & 2 ? b.hi.z + .06f : b.lo.z - .06f), u = x ? (e - o.x) / (fabsf(a.x - o.x) < .01f ? .01f : a.x - o.x) : (e - o.z) / (fabsf(a.z - o.z) < .01f ? .01f : a.z - o.z); if (u < 0 || u > 1) continue; c = mix3(o, a, u); (x ? c.x : c.z) = e; c.y = b.hi.y + .06f; }   /* over the edge of a roof */
+                const float d = len(c - o) + len(a - c); if (d < best && open(o, c) && open(a, c)) { best = d; p.bend = c; p.bent = true; } } }
+        if (!p.bent) { endSwing(p.stateT > .25f && p.line >= 1); return; } l = best; }
+    if (l > p.reach + 14) endSwing(p.stateT > .25f);
+}
 void Game::launch() { // both threads taut, then let go: aims where the camera looks
     float k = sat(p.sling), up = clampf(.62f - camPitch * .8f, .26f, 1.15f), s = mixf(20, 36, k); V3 f = yawDir(camYaw); bark(BK_LAUNCH, .3f + .3f * k); p.vel = f * (cosf(up) * s) + V3{0, sinf(up) * s, 0} + flat(p.vel) * .2f; p.yaw = camYaw; p.pos.y += .1f; p.move = Move::Air; p.airT = .1f; p.stateT = 0; p.charge = 0; p.sling = 0; p.hardLand = 0; p.pulls = 2; p.chainT = .35f; p.released = true; slingT = .22f;
     shake = .25f + .3f * k; sfx(S_ZIP, .9f, 1.1f - .3f * k); sfx(S_RELEASE); burst(p.pos, 8 + int(k * 10), {.62f,.57f,.5f}, 5, .3f, .5f, false);
@@ -177,7 +191,7 @@ void Game::playerInput(float dt) {
     if (zip && !onG && !zipOk && p.move != Move::Zip && p.move != Move::Wall) { pull(); return; }
     if (zip && p.move == Move::Swing) { pull(); return; }
     if (zip && zipOk && p.move != Move::Zip) {
-        p.move = Move::Zip; p.stateT = 0; p.zipFrom = p.pos; p.zipTo = zipSpot; p.zipBoost = 0; p.diving = false; p.flipping = false; p.vel = {}; sfx(S_ZIP); sfx(S_SHOOT, .6f, 1.3f); if (tut == 3) tutCount++; return;
+        p.move = Move::Zip; p.stateT = 0; p.zipFrom = p.pos; p.zipTo = zipSpot; { const V3 o = p.pos + V3{0,1.4f,0}, x = norm(cross(flat(p.zipTo - o), {0,1,0}), {1,0,0}) * .25f; for (int i = 0; i < 2; i++) { const V3 q = p.zipTo + (i ? x : -x); if (!city.skin(o, q, 3, .1f, p.hook[i]) && !city.skin(q + V3{0,1.5f,0}, q, 1.5f, .3f, p.hook[i])) p.hook[i] = q; } } /* the wall or the ledge he sees, one for each hand */ p.zipBoost = 0; p.diving = false; p.flipping = false; p.vel = {}; sfx(S_ZIP); sfx(S_SHOOT, .6f, 1.3f); if (tut == 3) tutCount++; return;
     }
     switch (p.move) {
     case Move::Ground:
@@ -221,10 +235,10 @@ void Game::stepPlayer(float dt) {
         if (in > .1f) { if (s > 11) { float a = wrapPi(yawOf(w) - yawOf(h)); V3 nh = rotY(h, clampf(a, -1, 1) * 2.3f * dt); if (fabsf(a) > 2.2f) nh *= 1 - .9f * dt; p.vel = {nh.x, p.vel.y, nh.z}; } else { V3 t = w * 11; p.vel += (t - h) * damp(2.6f, dt); } turn(6); }
         if (s > 8) p.yaw = wrapPi(p.yaw + wrapPi(yawOf(h) - p.yaw) * damp(8, dt)); if (s > 28) { p.vel.x *= 1 - .35f * dt; p.vel.z *= 1 - .35f * dt; } break; }
     case Move::Swing: {
-        p.anchor += (p.anchorTo - p.anchor) * damp(9, dt); V3 o = p.pos + V3{0, 1.2f, 0}, d = o - p.pivot; float l = std::max(len(d), .1f); V3 n = d / l; p.vel.y -= 26 * dt;
+        V3 o = p.pos + V3{0, 1.2f, 0}, d = o - p.pivot; float l = std::max(len(d), .1f); V3 n = d / l; p.vel.y -= 26 * dt;
         V3 h = norm(flat(p.vel), yawDir(p.yaw)); float s = len(p.vel);
         if (in > .1f) { // steer: the whole arc turns with us, pivot included, so even a hard turn stays one swing
-            float a = wrapPi(yawOf(openWay(w / in, h, len(flat(p.vel)))) - yawOf(h)), rate = mixf(1.35f, 3.3f, sat((fabsf(a) - .3f) / 1.1f)), k = clampf(a * 3 * dt, -rate * dt, rate * dt); p.vel = rotY(p.vel, k) * (1 - .07f * fabsf(k)); p.pivot = o + rotY(p.pivot - o, k); p.turned += fabsf(k); if (p.turned > .85f && p.stateT > .2f && p.line >= 1) reAnchor(); }
+            float a = wrapPi(yawOf(openWay(w / in, h, len(flat(p.vel)))) - yawOf(h)), rate = mixf(1.35f, 3.3f, sat((fabsf(a) - .3f) / 1.1f)), k = clampf(a * 3 * dt, -rate * dt, rate * dt); p.vel = rotY(p.vel, k) * (1 - .07f * fabsf(k)); p.pivot = o + rotY(p.pivot - o, k); }
         // The thread pulls from the moment it lands, so the drop bends into the arc instead of snapping tight.
         h = norm(flat(p.vel), yawDir(p.yaw)); float drive = in > .1f || pad.remote ? 1.f : .5f; if (dot(o - p.pivot, h) < 2) p.vel -= n * (10 * std::max(0.f, 1 - s / 33) * dt); p.vel += norm(p.vel, h) * (8 * drive * std::max(0.f, 1 - s / 32) * dt);
         // Length: keep the bottom of the arc clear of whatever is below and just ahead, and take up slack once we are past the pivot.
@@ -331,7 +345,7 @@ void Game::posePlayer(float dt) {
         else { r.set(p.vel.y > (inRoom >= 0 ? .5f : 3) ? Anim::Rise : Anim::Fall); r.phase += dt * 9; up = norm(V3{0,1,0} + f * clampf(hs * .012f, 0, .45f)); blend = p.airT < .3f ? 18 : 7; } break;
     case Move::Swing: {
         V3 o = p.pos + V3{0,1.2f,0}, rope = norm(p.pivot - o), h = norm(flat(p.vel), f); float ph = sat(.5f + dot(o - p.pivot, h) / std::max(p.rope, 1.f) * .75f); r.set(Anim::Swing); r.phase = ph; up = norm(rope + V3{0,.35f,0}); f = norm(h - up * dot(h, up)); blend = 8;
-        int arm = dot(p.anchor - o, cross(f, up)) > 0 ? 1 : 0; r.ropeArm[arm] = true; r.ropeTo = p.anchor; break; }
+        r.ropeArm[p.arm] = true; r.ropeTo = p.bent ? p.bend : p.anchor; break; }
     case Move::Wall: {
         r.set(Anim::WallRun); blend = 24; r.phase += dt * 2 * PI * s / (1.6f + .28f * std::min(s, 20.f)); if (int(old / PI) != int(r.phase / PI)) sfx(S_STEP, .45f, rng.f(1.1f, 1.4f)); V3 v = p.vel - p.wallN * dot(p.vel, p.wallN); up = norm(p.wallN + V3{0,.12f,0}); f = len(v) > 1.5f ? norm(v) : V3{0,1,0}; if (len(v) < 1.5f) { r.set(Anim::Crouch); } break; }
     case Move::Zip: { r.set(Anim::Zip); V3 d = norm(p.vel); up = norm(V3{0,1,0} * .55f + d * .8f); r.ropeArm[0] = r.ropeArm[1] = true; r.ropeTo = p.zipTo; blend = 16; break; }
@@ -376,4 +390,13 @@ void Game::camera(float dt) {
     c.f = norm(c.at - c.eye);
     float lean = 0; if (p.move == Move::Swing) lean = clampf(dot(p.pivot - p.pos, yawRight(camYaw)) * .006f, -.12f, .12f); static float ln = 0; ln += (lean - ln) * damp(3, dt); c.up = norm(V3{0,1,0} + yawRight(camYaw) * ln);
     fov += ((.98f + clampf((s - 10) / 45, 0, 1) * .42f) - fov) * damp(3.5f, dt); c.fov = fov; gfx.blur = clampf((s - 26) / 30, 0, 1);
+}
+int Game::strandsNow(Strand* out) const { // every thread in his hands, for the drawing and for the tests
+    int n = 0; const Rig& r = p.rig; const V3 palm{0,-.08f,0}; auto add = [&](int kind, V3 a, V3 b, float k, float sag) { out[n++] = {kind, a, b, k, sag}; };
+    if (p.move == Move::Swing) { add(0, r.at(p.arm ? J_HAND_R : J_HAND_L, palm), p.anchor, p.line, (1 - p.line) * 2); out[0].bent = p.bent; out[0].via = p.bend; }
+    if (p.move == Move::Zip) { const float k = sat(p.stateT * 9); add(1, r.at(J_HAND_L, palm), p.hook[0], k, 0); add(2, r.at(J_HAND_R, palm), p.hook[1], k, 0); }
+    if (p.move == Move::Line && p.ride >= 0 && p.ride < int(foes.size()) && !p.aboard) for (int i = 0; i < 2; i++) add(3 + i, r.at(i ? J_HAND_R : J_HAND_L, palm), foes[p.ride].pos, sat(p.stateT * 10), 0);
+    if (p.yankT > 0 && p.target >= 0 && p.target < int(foes.size())) add(5, r.at(J_HAND_L, palm), foes[p.target].rig.at(J_CHEST, {0,.15f,0}), sat((.34f - p.yankT) * 14), 0);
+    if (slingT > 0 || p.sling > 0) for (int i = 0; i < 2; i++) add(6 + i, r.at(i ? J_HAND_R : J_HAND_L), sling[i], p.sling > 0 ? sat(p.sling * 8) : 1, .15f);
+    return n;
 }

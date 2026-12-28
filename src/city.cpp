@@ -245,6 +245,13 @@ void City::streetDoors() { // for every place, the best building front nearby: s
         V3 c = paint[k], stone{.60f,.57f,.52f}, dark{.13f,.13f,.14f}; slab(-1.05f, -.72f, .18f, 2.75f, 0, .22f, stone, M_FLAT); slab(.72f, 1.05f, .18f, 2.75f, 0, .22f, stone, M_FLAT); slab(-1.05f, 1.05f, 2.50f, 2.85f, 0, .24f, stone, M_FLAT); slab(-.72f, .72f, .18f, 2.5f, 0, .06f, c, M_FLAT); for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) slab(-.58f + j * .62f, -.04f + j * .62f, .45f + i * .98f, 1.25f + i * .98f, .06f, .09f, c * .82f, M_FLAT); slab(.52f, .60f, 1.10f, 1.22f, .06f, .16f, {.70f,.60f,.36f}, M_FLAT);
         slab(-1.2f, 1.2f, .18f, .30f, 0, .75f, stone * .9f, M_FLAT); slab(-1.35f, 1.35f, 2.95f, 3.07f, 0, 1.15f, c * .8f, M_FLAT); slab(-.20f, .20f, 2.88f, 2.95f, .35f, .75f, {1.f,.84f,.56f}, M_GLOW); slab(1.25f, 1.75f, 1.35f, 2.05f, 0, .05f, dark, M_FLAT); slab(1.30f, 1.70f, 1.40f, 2.00f, .05f, .06f, {.80f,.77f,.68f}, M_FLAT); }
 }
+bool City::skin(V3 from, V3 to, float before, float past, V3& at) const {
+    const float l = len(to - from); if (l < .01f) return false; const V3 d = (to - from) / l; const float t0 = std::max(0.f, l - before); float best = l + past; bool ok = false; const V3 a = from + d * t0, b = from + d * best, lo{std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z)}, hi{std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)};
+    for (const Chunk& c : chunks) { if (c.lo.x > hi.x || c.hi.x < lo.x || c.lo.y > hi.y || c.hi.y < lo.y || c.lo.z > hi.z || c.hi.z < lo.z) continue;
+        for (size_t i = size_t(c.first), e = i + size_t(c.count); i < e; i += 3) { const Vtx& v = verts[idx[i]]; if (v.mat == M_LEAF) continue; const V3 u = verts[idx[i + 1]].p - v.p, w = verts[idx[i + 2]].p - v.p, q = cross(d, w); const float k = dot(u, q); if (fabsf(k) < 1e-7f) continue;
+            const V3 s = from - v.p; const float x = dot(s, q) / k; if (x < 0 || x > 1) continue; const V3 r = cross(s, u); const float y = dot(d, r) / k; if (y < 0 || x + y > 1) continue; const float t = dot(w, r) / k; if (t >= t0 && t < best) { best = t; ok = true; } } }
+    if (ok) at = from + d * best; return ok;
+}
 Hit City::ray(V3 o, V3 d, float maxT, bool anchorsOnly) const {
     Hit h; h.t = maxT; ++tick;
     V3 inv{1 / (fabsf(d.x) < 1e-7f ? 1e-7f : d.x), 1 / (fabsf(d.y) < 1e-7f ? 1e-7f : d.y), 1 / (fabsf(d.z) < 1e-7f ? 1e-7f : d.z)};
