@@ -27,12 +27,18 @@ void Game::toggleCrouch() {
 
 // ---- What a calm guard makes of him. The number for "far" is also how far the light on the ground reaches.
 Sight Game::sightOn(const Foe& f) const {
-    const bool low = p.crouch && !noHide; if (!suitOff) return low ? Sight{9, 3.5f, .42f, 1.1f} : Sight{15, 6, .95f, 2.0f};
-    const V3 to = p.pos - f.pos, v = flat(p.vel); const float d = len(flat(to)); if (len(v) > 5 && d < 15 && dot(norm(v), norm(flat(-to))) > .5f) return {15, 6, .95f, 2.0f};   // running straight at them
+    const bool low = p.crouch && !noHide; if (!suitOff || f.knows > 0) return low ? Sight{9, 3.5f, .42f, 1.1f} : Sight{15, 6, .95f, 2.0f};
+    const V3 to = p.pos - f.pos, v = flat(p.vel); const float d = len(flat(to)); if (len(v) > 5 && d < 15 && dot(norm(v), norm(flat(-to))) > .5f) return len(v) > 11 ? Sight{15, 6, 1.6f, 3.2f} : Sight{15, 6, .95f, 2.0f};   // running straight at them
     const bool banned = inStage(ST_SNEAK) ? len(flat(p.pos - goal)) < 16 : hunt.on && len(flat(p.pos - suitAt)) < 7;
     if (banned) return low ? Sight{9, 3.5f, .48f, 1.1f} : Sight{12, 4, .40f, 1.1f}; return low ? Sight{6, 2.5f, .36f, .9f} : Sight{2.5f, 2.5f, .5f, .5f};  // creeping about in ordinary clothes looks odd
 }
 bool Game::unnoticed() const { if (!suitOff) return false; for (const Foe& f : foes) if (!f.dead && !f.calm && !f.duped) return false; return true; }
+void Game::stepShown(float dt) { // clothes only help as long as nobody watches him do what no student can: threads, walls, great leaps, a punch that throws a man
+    if (p.move == Move::Ground || p.move == Move::Wall || p.move == Move::Swing) p.from = p.pos.y; showing = suitOff && inRoom < 0 && (p.move == Move::Swing || p.move == Move::Wall || (p.move == Move::Air && p.vel.y > 2 && p.pos.y - p.from > 2.2f)); showing = showing || (suitOff && p.move == Move::Attack && p.struck && p.target >= 0 && p.yankT <= 0 && hitT > 2.6f);
+    bool told = false; for (Foe& f : foes) { if (f.dead) continue; if (f.knows > 0) { f.knows -= dt; if (f.knows <= 0 && suitOff && cur < 0 && !f.calm && !f.duped && f.hp >= f.maxHp) { if (len(f.pos - p.pos) > 25) { f.duped = true; f.act = 0; f.alert = 0; } else f.knows = 1; } }
+        if (!showing || (!f.calm && !f.duped)) continue; const V3 to = p.pos - f.pos; const float d = len(to); if (d > 45 || (d > 5 && dot(norm(flat(to)), yawDir(f.yaw)) < .25f) || !city.sees(f.pos + V3{0,1.55f,0}, p.pos + V3{0,1.1f,0})) continue; told = told || f.knows <= 0; f.knows = 20; f.duped = false; }
+    if (told) { note("They saw that", "To them you're Bug-Man now, suit or not"); sfx(S_WARN, .8f, .8f); }
+}
 void Game::stepDuped(Foe& f, float dt) { // Sentries out on the street, not guarding anything: a passer-by, unless he runs at them, crowds them or hits one
     const V3 to = p.pos - f.pos, v = flat(p.vel); const float d = len(flat(to)); const bool ran = d < 9 && len(v) > 5 && dot(norm(v), norm(flat(-to))) > .6f, close = d < 2.5f && fabsf(to.y) < 2 && dot(norm(flat(to)), yawDir(f.yaw)) > .2f;
     f.alert = clampf(f.alert + dt * (ran ? 1.2f : close ? .5f : -.4f), 0, 1); if (f.hp < f.maxHp || f.stun > 0 || f.tied > 0 || f.alert >= 1) { for (Foe& o : foes) { o.duped = false; o.alert = 0; } sfx(S_WARN, .8f, .8f); }
@@ -67,7 +73,7 @@ static bool beside(V3 at, float yaw, float away, V3& out) { // a clear bit of th
     return false;
 }
 void Game::swapSuit() { // one dark blink, straight from one to the other
-    gfx.flash = 1; gfx.flashCol = {.02f,.02f,.03f}; sfx(S_LATCH, .6f, .8f); if (suitOff) { suitBack(); return; } dropSuit(p.pos, inRoom); V3 back; if (len(suitAt - p.pos) < .7f && beside(suitAt, p.yaw + PI, .85f, back)) p.pos = back; /* he steps back from it */ note("The suit stays here", "No threads until you put it on again");
+    gfx.flash = 1; gfx.flashCol = {.02f,.02f,.03f}; sfx(S_LATCH, .6f, .8f); if (suitOff) { suitBack(); return; } dropSuit(p.pos, inRoom); V3 back; if (len(suitAt - p.pos) < .7f && beside(suitAt, p.yaw + PI, .85f, back)) p.pos = back; /* he steps back from it */ note("The suit stays here", "Your own threads are short and slow, and no gadgets");
 }
 bool Game::needsSuit(const Stage& s) { const StageKind k = s.kind; return !(k == ST_STREET || k == ST_CHANGE || k == ST_ENTER || k == ST_ROOM || k == ST_SCENE || k == ST_CHOICE || k == ST_SNEAK || (isJob(k) && k != ST_GUARD && k != ST_DROP)); }
 bool Game::seesPile() const { if (suitRoom != inRoom) return false; const V3 q = suitAt + V3{0,.35f,0}; return len(q - p.pos) < 160 && (city.sees(p.pos + V3{0,1.5f,0}, q) || city.sees(gfx.cam.eye, q)); }
@@ -151,7 +157,7 @@ void Game::stepSuit(float dt) {
     if (fetching) { if (!suitOff) { // dressed again: the step begins where it was going to, not where the suit lay
             if (fetchIn >= 0 || (inRoom < 0 && len(flat(p.pos - fetchAt)) < 18 && p.pos.y > fetchAt.y - 14)) { enterStage(); return; } hasGoal = inRoom < 0; goal = fetchAt; objective = inRoom < 0 ? "Go back to where you were needed" : "Go outside"; return; }
          hasGoal = pileHere() || inRoom < 0; goal = suitMark(); objective = inRoom >= 0 && !pileHere() ? "Wait for the spare suit" : spareT > 0 ? "The spare suit is on its way" : huntLine() + (pad.remote ? ", or ask for the spare" : ", or hold R3 for the spare"); }
-    if (!suitOff) return;
+    if (!suitOff) return; stepShown(dt);
     if (spareT > 0) { spareT = std::max(.01f, spareT - dt); if (spareT <= .01f && p.move == Move::Ground && doorT <= 0 && !riding && arriveT < 0) { V3 at = p.pos; beside(p.pos, p.yaw, 1.3f, at);
             const bool had = rolled; if (hunt.on) foes.erase(std::remove_if(foes.begin(), foes.end(), [](const Foe& f) { return f.calm; }), foes.end()); std::vector<uint8_t> d; for (const Foe& f : foes) d.push_back(f.duped); dropSuit(at, inRoom); for (size_t i = 0; i < foes.size(); i++) foes[i].duped = d[i]; rolled = had; note("The spare suit is here"); sfx(S_LAND, .6f, 1.2f); burst(suitAt + V3{0,.4f,0}, 8, {.62f,.57f,.5f}, 2, .2f, .4f, false); } }
     if (hunt.on) { stepHunt(dt); return; }
@@ -196,5 +202,5 @@ void Game::suitHud(const std::function<void(V3, V3, const std::string&)>& mark) 
     if ((inStage(ST_SNEAK) || inStage(ST_HUNT)) && hasGoal && !fetching && !leaving) { if (rm) gfx.text(X + 22, 214, 24, "Pause menu: crouch, or take off the suit", PAPER, .95f, F_REG, 0, true); else { float x = key(X + 22, 184, "L3", p.crouch ? "Stand up" : "Crouch"); if (!suitOff) key(x, 184, "Hold R3", "Take off the suit"); } }
     if (!suitOff) return; if (hunt.on && cur < 0 && inRoom < 0) { gfx.rect(X, 86, 5, 44, RUST); gfx.text(X + 22, 118, 34, huntLine(), PAPER, 1, F_BOLD, 0, true); }
     if (!(fetching && hasGoal) && !(hunt.on && cur >= 0 && !fetching) && !(inRoom >= 0 && !pileHere())) { const V3 m = suitMark(); const float d = len(m - p.pos); if (hunt.on ? d > 5 : d > 3 && d < 150) mark(m + V3{0, hunt.on ? 2.3f : .9f, 0}, hunt.on ? RUST : CYAN, hunt.on ? "" : ", suit"); }
-    const bool by = pileHere() && len(suitAt - p.pos) < 12; const float y = B - 128; if (spareT > 0) { char c[48]; snprintf(c, 48, "Spare suit in 0:%02d", int(ceilf(spareT))); gfx.text(X, y, 24, c, AMBER, .95f, F_BOLD, 0, true); } else { gfx.text(X, y, 24, "No suit, no threads", PAPER, .95f, F_BOLD, 0, true); if (!by && !rm) key(X + gfx.textW(24, "No suit, no threads", F_BOLD) + 18, y - 28, "Hold R3", "Spare suit"); }
+    const bool by = pileHere() && len(suitAt - p.pos) < 12; const float y = B - 128; if (spareT > 0) { char c[48]; snprintf(c, 48, "Spare suit in 0:%02d", int(ceilf(spareT))); gfx.text(X, y, 24, c, AMBER, .95f, F_BOLD, 0, true); } else { gfx.text(X, y, 24, "No suit: short threads", PAPER, .95f, F_BOLD, 0, true); if (!by && !rm) key(X + gfx.textW(24, "No suit: short threads", F_BOLD) + 18, y - 28, "Hold R3", "Spare suit"); }
 }

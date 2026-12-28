@@ -22,6 +22,7 @@ struct City {
     mutable std::vector<uint32_t> stamp;
     Hit ray(V3 o, V3 d, float maxT, bool anchorsOnly = false) const;
     template <class F> void near(V3 lo, V3 hi, F f) const;   // f(const Box&, index)
+    bool skin(V3 from, V3 to, float before, float past, V3& at) const;   // the first surface you can see along a line, between so far before its end and so far past it; leaves do not count
     float floorAt(V3 p) const;                      // highest surface at or below p
     bool sees(V3 a, V3 b) const { V3 d = b - a; float l = len(d); return l < .01f || ray(a, d / l, l).box < 0; }
 private:
