@@ -58,6 +58,7 @@ struct U
     float uLights;
     float uExp;
     float uClock;
+    float uKeen;
     float4x4 uFar;
     float4x4 uNear;
     float2 uPen;
@@ -70,12 +71,12 @@ constant spvUnsafeArray<float4, 10> _677 = spvUnsafeArray<float4, 10>({ float4(0
 constant spvUnsafeArray<float4, 10> _721 = spvUnsafeArray<float4, 10>({ float4(1.0, 0.0, 0.25, 0.0), float4(0.0, 1.0, 0.300000011920928955078125, 0.0), float4(0.0, 0.0, 0.5, 0.119999997317790985107421875), float4(0.0, 0.0, 0.4000000059604644775390625, 0.800000011920928955078125), float4(0.0), float4(0.0, 0.25, 0.3499999940395355224609375, 0.0), float4(0.0, 0.0, 0.20000000298023223876953125, 1.0), float4(0.0), float4(0.75, 0.0, 0.60000002384185791015625, 0.300000011920928955078125), float4(0.3499999940395355224609375, 0.550000011920928955078125, 0.20000000298023223876953125, 0.0) });
 constant spvUnsafeArray<float, 10> _1093 = spvUnsafeArray<float, 10>({ 0.014999999664723873138427734375, 0.0500000007450580596923828125, 0.17000000178813934326171875, 0.62000000476837158203125, 0.1599999964237213134765625, 0.02500000037252902984619140625, 0.02999999932944774627685546875, 0.0, 0.00999999977648258209228515625, 0.0500000007450580596923828125 });
 
-struct f_2b2628144afc164c_out
+struct f_d0c698afb1ebe3cd_out
 {
     float4 o [[color(0)]];
 };
 
-struct f_2b2628144afc164c_in
+struct f_d0c698afb1ebe3cd_in
 {
     float3 vP [[user(locn0)]];
     float3 vN [[user(locn1)]];
@@ -152,9 +153,9 @@ float4 tone(thread float3& c, constant U& _58)
     return float4(sqrt(fast::clamp(c, float3(0.0), float3(1.0))), 0.0);
 }
 
-fragment f_2b2628144afc164c_out f_2b2628144afc164c(f_2b2628144afc164c_in in [[stage_in]], constant U& _58 [[buffer(0)]], depth2d<float> uFarT [[texture(0)]], depth2d<float> uNearT [[texture(1)]])
+fragment f_d0c698afb1ebe3cd_out f_d0c698afb1ebe3cd(f_d0c698afb1ebe3cd_in in [[stage_in]], constant U& _58 [[buffer(0)]], depth2d<float> uFarT [[texture(0)]], depth2d<float> uNearT [[texture(1)]])
 {
-    f_2b2628144afc164c_out out = {};
+    f_d0c698afb1ebe3cd_out out = {};
     float3 n = fast::normalize(in.vN);
     float3 v = fast::normalize(in.vP - _58.uEye);
     float3 c = in.vC;

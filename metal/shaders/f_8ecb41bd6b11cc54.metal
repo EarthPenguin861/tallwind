@@ -8,6 +8,7 @@ using namespace metal;
 struct U
 {
     float uAo;
+    float uCrisp;
     float uBlur;
     float uDim;
     float uSat;
@@ -16,12 +17,12 @@ struct U
     float4 uFlash;
 };
 
-struct f_b348087fe8884c55_out
+struct f_8ecb41bd6b11cc54_out
 {
     float4 o [[color(0)]];
 };
 
-struct f_b348087fe8884c55_in
+struct f_8ecb41bd6b11cc54_in
 {
     float2 vUv [[user(locn0)]];
 };
@@ -36,9 +37,10 @@ float3 smoothed(thread const float2& u, thread const float2& lim, thread const f
     float e = dot(m, float3(0.300000011920928955078125, 0.589999973773956298828125, 0.10999999940395355224609375));
     float lo = fast::min(e, fast::min(fast::min(a, b), fast::min(c, d)));
     float hi = fast::max(e, fast::max(fast::max(a, b), fast::max(c, d)));
+    float grain = e - ((((a + b) + c) + d) * 0.25);
     if ((hi - lo) < fast::max(0.02999999932944774627685546875, hi * 0.100000001490116119384765625))
     {
-        return m;
+        return m + float3(grain * _28.uCrisp);
     }
     float2 g = float2(((c + d) - a) - b, ((a + c) - b) - d);
     g = float2(g.x, -g.y);
@@ -47,12 +49,22 @@ float3 smoothed(thread const float2& u, thread const float2& lim, thread const f
     float3 p = (uT.sample(uTSmplr, fast::min(u - (g * 0.166999995708465576171875), lim)).xyz + uT.sample(uTSmplr, fast::min(u + (g * 0.166999995708465576171875), lim)).xyz) * 0.5;
     float3 q = (p * 0.5) + ((uT.sample(uTSmplr, fast::min(u - (g * 0.5), lim)).xyz + uT.sample(uTSmplr, fast::min(u + (g * 0.5), lim)).xyz) * 0.25);
     float k = dot(q, float3(0.300000011920928955078125, 0.589999973773956298828125, 0.10999999940395355224609375));
-    return select(q, p, bool3((k < lo) || (k > hi)));
+    float back = fast::clamp(k + ((grain * _28.uCrisp) * 0.20000000298023223876953125), lo, hi) - k;
+    float3 _275;
+    if ((k < lo) || (k > hi))
+    {
+        _275 = p;
+    }
+    else
+    {
+        _275 = q + float3(back);
+    }
+    return _275;
 }
 
-fragment f_b348087fe8884c55_out f_b348087fe8884c55(f_b348087fe8884c55_in in [[stage_in]], constant U& _28 [[buffer(0)]], texture2d<float> uT [[texture(0)]], texture2d<float> uB [[texture(1)]], texture2d<float> uA [[texture(2)]], sampler uTSmplr [[sampler(0)]], sampler uBSmplr [[sampler(1)]], sampler uASmplr [[sampler(2)]])
+fragment f_8ecb41bd6b11cc54_out f_8ecb41bd6b11cc54(f_8ecb41bd6b11cc54_in in [[stage_in]], constant U& _28 [[buffer(0)]], texture2d<float> uT [[texture(0)]], texture2d<float> uB [[texture(1)]], texture2d<float> uA [[texture(2)]], sampler uTSmplr [[sampler(0)]], sampler uBSmplr [[sampler(1)]], sampler uASmplr [[sampler(2)]])
 {
-    f_b348087fe8884c55_out out = {};
+    f_8ecb41bd6b11cc54_out out = {};
     float2 p = in.vUv - float2(0.5);
     float r = dot(p, p);
     float2 lim = _28.uS - float2(0.00120000005699694156646728515625, 0.00200000009499490261077880859375);

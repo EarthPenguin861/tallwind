@@ -19,6 +19,7 @@ struct U
     float uLights;
     float uExp;
     float uClock;
+    float uKeen;
     float4x4 uFar;
     float4x4 uNear;
     float2 uPen;
@@ -30,12 +31,12 @@ struct U
     float uGlow;
 };
 
-struct f_ed93b2dd9df20915_out
+struct f_59a623008325b9be_out
 {
     float4 o [[color(0)]];
 };
 
-struct f_ed93b2dd9df20915_in
+struct f_59a623008325b9be_in
 {
     float3 vP [[user(locn0)]];
     float3 vN [[user(locn1)]];
@@ -179,9 +180,9 @@ float shade(thread const float3& p, thread const float3& n, constant U& _59, dep
     return f;
 }
 
-fragment f_ed93b2dd9df20915_out f_ed93b2dd9df20915(f_ed93b2dd9df20915_in in [[stage_in]], constant U& _59 [[buffer(0)]], depth2d<float> uFarT [[texture(0)]], depth2d<float> uNearT [[texture(1)]], texture2d<float> uNearD [[texture(2)]], texture2d<float> uNoise [[texture(3)]], texture2d_array<float> uSurf [[texture(4)]], texture3d<float> uGrain [[texture(6)]], sampler uNearDSmplr [[sampler(2)]], sampler uNoiseSmplr [[sampler(3)]], sampler uSurfSmplr [[sampler(4)]], sampler uGrainSmplr [[sampler(6)]])
+fragment f_59a623008325b9be_out f_59a623008325b9be(f_59a623008325b9be_in in [[stage_in]], constant U& _59 [[buffer(0)]], depth2d<float> uFarT [[texture(0)]], depth2d<float> uNearT [[texture(1)]], texture2d<float> uNearD [[texture(2)]], texture2d<float> uNoise [[texture(3)]], texture2d_array<float> uSurf [[texture(4)]], texture3d<float> uGrain [[texture(6)]], sampler uNearDSmplr [[sampler(2)]], sampler uNoiseSmplr [[sampler(3)]], sampler uSurfSmplr [[sampler(4)]], sampler uGrainSmplr [[sampler(6)]])
 {
-    f_ed93b2dd9df20915_out out = {};
+    f_59a623008325b9be_out out = {};
     float3 n = fast::normalize(in.vN);
     float3 v = fast::normalize(in.vP - _59.uEye);
     float3 c = in.vC;
@@ -305,22 +306,22 @@ fragment f_ed93b2dd9df20915_out f_ed93b2dd9df20915(f_ed93b2dd9df20915_in in [[st
         float2 q_1 = in.vUv;
         float r_1 = floor(q_1.y * 15.0);
         float2 param_8 = float2(r_1, seed + floor(_59.uClock * 0.4000000059604644775390625));
-        float _1035 = h21(param_8);
-        float l = _1035;
+        float _1036 = h21(param_8);
+        float l = _1036;
         float2 param_9 = float2(floor(q_1.x * 34.0), r_1 + seed);
-        float _1065 = h21(param_9);
-        float t_1 = (((step(0.180000007152557373046875, fract(q_1.y * 15.0)) * step(0.100000001490116119384765625, q_1.x)) * step(q_1.x, 0.1599999964237213134765625 + (l * 0.7200000286102294921875))) * step(0.2199999988079071044921875, _1065)) * step(q_1.y, 0.920000016689300537109375);
+        float _1066 = h21(param_9);
+        float t_1 = (((step(0.180000007152557373046875, fract(q_1.y * 15.0)) * step(0.100000001490116119384765625, q_1.x)) * step(q_1.x, 0.1599999964237213134765625 + (l * 0.7200000286102294921875))) * step(0.2199999988079071044921875, _1066)) * step(q_1.y, 0.920000016689300537109375);
         float gx = (step(0.86000001430511474609375, l) * step(abs(fract(q_1.y * 15.0) - 0.5), 0.319999992847442626953125)) * step(q_1.x, 0.100000001490116119384765625 + (l * 0.5));
         em = (((c * ((0.100000001490116119384765625 + (0.949999988079071044921875 * t_1)) + (0.5 * gx))) * in.vG) * 2.400000095367431640625) * (0.939999997615814208984375 + (0.0599999986588954925537109375 * sin(q_1.y * 300.0)));
         float3 param_10 = em + float3(0.00999999977648258209228515625);
-        float4 _1119 = tone(param_10, _59);
-        out.o = _1119;
+        float4 _1120 = tone(param_10, _59);
+        out.o = _1120;
         return out;
     }
     if (m == 0)
     {
-        float3 _1135 = float3(in.vUv * 0.5, 1.0);
-        float a_1 = uSurf.sample(uSurfSmplr, _1135.xy, uint(rint(_1135.z))).x;
+        float3 _1136 = float3(in.vUv * 0.5, 1.0);
+        float a_1 = uSurf.sample(uSurfSmplr, _1136.xy, uint(rint(_1136.z))).x;
         float b_1 = uNoise.sample(uNoiseSmplr, ((in.vUv * 0.10999999940395355224609375) + float2(seed * 0.02999999932944774627685546875))).x;
         float w_1 = uNoise.sample(uNoiseSmplr, (in.vUv * float2(0.5, 0.070000000298023223876953125))).y;
         c *= (((0.86000001430511474609375 + (0.2199999988079071044921875 * a_1)) * (0.839999973773956298828125 + (0.2800000011920928955078125 * b_1))) * (1.0 - (0.100000001490116119384765625 * smoothstep(0.550000011920928955078125, 0.85000002384185791015625, w_1))));
@@ -331,12 +332,12 @@ fragment f_ed93b2dd9df20915_out f_ed93b2dd9df20915(f_ed93b2dd9df20915_in in [[st
         {
             float b_2 = floor(in.vUv.x / 0.14499999582767486572265625);
             float2 param_11 = float2(b_2, 3.0);
-            float _1188 = h21(param_11);
-            float off = _1188 * 3.0;
+            float _1189 = h21(param_11);
+            float off = _1189 * 3.0;
             float e_1 = floor((in.vUv.y + off) / 1.5);
             float2 param_12 = float2(b_2, e_1);
-            float _1203 = h21(param_12);
-            float t_2 = _1203;
+            float _1204 = h21(param_12);
+            float t_2 = _1204;
             float2 f_1 = float2(fract(in.vUv.x / 0.14499999582767486572265625), fract((in.vUv.y + off) / 1.5));
             float g_1 = uNoise.sample(uNoiseSmplr, float2((in.vUv.x * 1.89999997615814208984375) + (t_2 * 5.0), (in.vUv.y * 0.1599999964237213134765625) + t_2)).x;
             float g2 = uNoise.sample(uNoiseSmplr, float2((in.vUv.x * 7.0) + t_2, in.vUv.y * 0.3499999940395355224609375)).y;
@@ -527,51 +528,51 @@ fragment f_ed93b2dd9df20915_out f_ed93b2dd9df20915(f_ed93b2dd9df20915_in in [[st
             sc += (_59.uLampC[i_2] * (s_5 / (d2 + 1.2000000476837158203125)));
             sp += s_5;
         }
-        float3 _2121;
+        float3 _2122;
         if (m == 5)
         {
-            _2121 = c * 2.0;
+            _2122 = c * 2.0;
         }
         else
         {
-            _2121 = float3(1.0);
+            _2122 = float3(1.0);
         }
-        col += ((((_2121 * sc) * gl) * fast::min(b_8 * 3.0, 1.0)) * (0.25 + (gl * 1.10000002384185791015625)));
-        float3 _2155;
+        col += ((((_2122 * sc) * gl) * fast::min(b_8 * 3.0, 1.0)) * (0.25 + (gl * 1.10000002384185791015625)));
+        float3 _2156;
         if (m == 5)
         {
-            _2155 = (c * 1.60000002384185791015625) + float3(0.0500000007450580596923828125);
+            _2156 = (c * 1.60000002384185791015625) + float3(0.0500000007450580596923828125);
         }
         else
         {
-            _2155 = float3(0.550000011920928955078125);
+            _2156 = float3(0.550000011920928955078125);
         }
-        col += (((L * gl) * (0.0500000007450580596923828125 + (0.550000011920928955078125 * powr(1.0 - ndv, 4.0)))) * _2155);
+        col += (((L * gl) * (0.0500000007450580596923828125 + (0.550000011920928955078125 * powr(1.0 - ndv, 4.0)))) * _2156);
     }
     col += ((_59.uTint * _59.uGlow) * (0.100000001490116119384765625 + (0.89999997615814208984375 * powr(1.0 - ndv, 2.0))));
     float3 param_22 = col;
-    float4 _2186 = tone(param_22, _59);
-    out.o = _2186;
-    bool _2188 = gl > 0.0199999995529651641845703125;
-    bool _2194;
-    if (_2188)
+    float4 _2187 = tone(param_22, _59);
+    out.o = _2187;
+    bool _2189 = gl > 0.0199999995529651641845703125;
+    bool _2195;
+    if (_2189)
     {
-        _2194 = n.y > 0.5;
+        _2195 = n.y > 0.5;
     }
     else
     {
-        _2194 = _2188;
+        _2195 = _2189;
     }
-    bool _2200;
-    if (_2194)
+    bool _2201;
+    if (_2195)
     {
-        _2200 = in.vQ.y < 0.0500000007450580596923828125;
+        _2201 = in.vQ.y < 0.0500000007450580596923828125;
     }
     else
     {
-        _2200 = _2194;
+        _2201 = _2195;
     }
-    if (_2200)
+    if (_2201)
     {
         out.o.w = fast::min(gl * (0.1599999964237213134765625 + (0.75 * powr(1.0 - ndv, 3.0))), 0.699999988079071044921875);
     }

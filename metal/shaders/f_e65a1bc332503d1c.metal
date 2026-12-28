@@ -17,6 +17,7 @@ struct U
     float uLights;
     float uExp;
     float uClock;
+    float uKeen;
     float4x4 uFar;
     float4x4 uNear;
     float2 uPen;
@@ -26,12 +27,12 @@ struct U
     float2 uTan;
 };
 
-struct f_0a9f71b3695e0dbd_out
+struct f_e65a1bc332503d1c_out
 {
     float4 o [[color(0)]];
 };
 
-struct f_0a9f71b3695e0dbd_in
+struct f_e65a1bc332503d1c_in
 {
     float2 vUv [[user(locn0)]];
 };
@@ -61,9 +62,9 @@ float4 tone(thread float3& c, constant U& _36)
     return float4(sqrt(fast::clamp(c, float3(0.0), float3(1.0))), 0.0);
 }
 
-fragment f_0a9f71b3695e0dbd_out f_0a9f71b3695e0dbd(f_0a9f71b3695e0dbd_in in [[stage_in]], constant U& _36 [[buffer(0)]], texture2d<float> uNoise [[texture(3)]], sampler uNoiseSmplr [[sampler(3)]], float4 gl_FragCoord [[position]])
+fragment f_e65a1bc332503d1c_out f_e65a1bc332503d1c(f_e65a1bc332503d1c_in in [[stage_in]], constant U& _36 [[buffer(0)]], texture2d<float> uNoise [[texture(3)]], sampler uNoiseSmplr [[sampler(3)]], float4 gl_FragCoord [[position]])
 {
-    f_0a9f71b3695e0dbd_out out = {};
+    f_e65a1bc332503d1c_out out = {};
     float2 p = (in.vUv * 2.0) - float2(1.0);
     float3 d = fast::normalize((_36.uF + ((_36.uR * p.x) * _36.uTan.x)) + ((_36.uU * p.y) * _36.uTan.y));
     float3 param = d;
