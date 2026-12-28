@@ -20,13 +20,18 @@ The full list is in the pause menu under Controls. The quieter moves:
 
 | | Controller | Siri Remote |
 |---|---|---|
+| Swing: one thread to the spot you look at | Look with the right stick, hold R2 in the air | Hold click (picks a wall ahead of the camera) |
+| Zip to the ledge or drone you look at | L2 | Play/Pause |
+| Launch, from the ground or a roof only | Hold R2 + L2, let go | - |
 | Crouch, stand up | L3 (press the left stick) | Pause menu |
 | Take off the suit where you stand | Hold R3 (press the right stick) | Pause menu |
 | Put it on again | Y / Triangle beside it | Play/Pause beside it |
 | Dodge, with or without the suit | B / Circle | - |
 | Away from the suit: ask for the spare | Hold R3 | Pause menu |
 
-Crouched, guards notice you later and from less far, and low walls hide you. In ordinary clothes most of them take you for a passer-by, but there are no threads and no gadgets, your dodge is a little shorter and your punches are weak. A suit left alone can be found: one time in ten, somebody walks off with it.
+A small ring in the middle of the picture means a thread will hold, and shows exactly where. Two short dashes mean there is nothing in reach (46 metres). The thread goes there and nowhere else, and it stays there until you let go. The game helps by 8 degrees at most. The Siri Remote has no camera stick, so there the game picks a wall for you, always in front of the camera.
+
+Crouched, guards notice you later and from less far, and low walls hide you. In ordinary clothes most of them take you for a passer-by. You are still as strong and as quick, you still stick to walls, and your body still makes thread: half as far, one at a time with a second in between, slower and without the push when you let go. Gadgets, zips, lines, slingshot launches, yanks and grabbing drones need the wrist spools in the suit. And anybody who sees you on a thread, on a wall, in a great leap or throwing a punch knows who you are for the next 20 seconds. A suit left alone can be found: one time in ten, somebody walks off with it.
 
 Hero, world and story by EarthPenguin861. The project was first called Tallwind, and the app keeps that name internally so updates install over the old version.
 

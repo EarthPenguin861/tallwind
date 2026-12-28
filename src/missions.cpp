@@ -82,8 +82,8 @@ bool Game::stepSet(const Stage& s, float dt) {
     case ST_HUNT: {
         bool lit = false; for (Light& l : lights) {
             V3 want = l.mid + l.side * (sinf(time * .62f + l.phase) * 46); want.y = clampf(p.pos.y, 2, 90); if (l.on > 0) { want = p.pos; l.on -= dt; } V3 go = want - l.at; float n = len(go); l.at += n > .01f ? go * std::min(1.f, (l.on > 0 ? 15.f : 40.f) * dt / n) : V3{}; l.from = l.at + V3{0, 58, 0} - l.side * 16;
-            V3 ax = norm(l.at - l.from), to = me - l.from; float t = dot(to, ax), off = len(to - ax * t); if (hop <= 0 && t > 0 && off < 7.f * t / 60 + .5f && city.sees(l.from, me)) { lit = true; if (!suitOff || seen > .5f) l.on = 1.3f; } } // the light only stays on what it is looking for
-        seen = clampf(seen + (lit ? dt / (suitOff ? 4.f : p.crouch ? 1.7f : 1.15f) : -dt * .45f), 0, 1);
+            V3 ax = norm(l.at - l.from), to = me - l.from; float t = dot(to, ax), off = len(to - ax * t); if (hop <= 0 && t > 0 && off < 7.f * t / 60 + .5f && city.sees(l.from, me)) { lit = true; if (!suitOff || showing || seen > .5f) l.on = 1.3f; } } // the light only stays on what it is looking for
+        seen = clampf(seen + (lit ? dt / (suitOff && !showing ? 4.f : p.crouch ? 1.7f : 1.15f) : -dt * .45f), 0, 1);
         if (seen >= 1) { seen = 0; hop = 5; caught++; for (Light& l : lights) l.on = 0; if (caught >= 3) { retrySet("They followed the light to you."); return false; } sfx(S_WARN, .9f, .7f); lines.clear(); say("Alex", caught == 1 ? "They've seen me. Great. Fantastic." : "Again? I'm wearing dark colours!"); if (alive() < 4) for (int i = 0; i < 2; i++) { spawn(FOE_DRONE, p.pos + yawDir(camYaw + i * 2 - 1.f) * 9); Foe& f = foes.back(); f.pos.y = f.home.y = p.pos.y + 6; f.cool = 1.5f; } }
         objective = std::string(s.goal) + (caught ? ". Seen " + std::to_string(caught) + " of 3" : ""); if (there) { foes.clear(); shots.clear(); return true; } return false; }
     case ST_SNEAK: { bool calm = false; for (const Foe& f : foes) calm = calm || (f.calm && !f.dead); if (alive() == 0) return true; if (len(flat(p.pos - goal)) > 150 && !hasGoal) { retrySet("You left them to it."); return false; } return calm && there && p.move == Move::Ground && len(flat(goal - p.pos)) < 3.6f; }
@@ -95,7 +95,7 @@ bool Game::stepSet(const Stage& s, float dt) {
     case ST_RUNAWAY: {
         V3 top = truck + V3{0, TOP, 0}, d = yawDir(truckYaw); float far = len(p.pos - top); if (truckV <= 0 && stopT <= 0) { if (far > 62) { objective = "Get to the truck"; return false; } truckV = 5; }
         if (stopT > 0) { stopT -= dt; truckV = std::max(0.f, truckV - 12 * dt); } else if (truckV < 17 - brakes * 2.2f) truckV += 3.4f * dt; else truckV -= 9 * dt; float left = along(truck, truckYaw, road, roadAt, truckV * dt, dt); top = truck + V3{0, TOP, 0};
-        if (riding == 0 && !suitOff && hop <= 0 && (far < 3.4f || (hit(&Pad::l2) && far < 46 && city.sees(me, top + V3{0,.5f,0})))) { riding = 1; p.ride = -1; p.aboard = false; sfx(S_SHOOT, .8f); }
+        if (riding == 0 && !suitOff && hop <= 0 && (far < 3.4f || (hit(&Pad::l2) && far < 46 && inAim(top, 4) && city.sees(me, top + V3{0,.5f,0})))) { riding = 1; p.ride = -1; p.aboard = false; sfx(S_SHOOT, .8f); }
         if (riding == 1) { V3 go = top - p.pos; float l = len(go), v = std::max(34.f, truckV + 22) * dt; p.yaw = yawOf(flat(go)); if (l < v + .3f) { riding = 2; brakeT = 0; shake = .4f; sfx(S_LAND, .8f); say("Alex", "Okay. I'm on. Now what?"); } else p.pos += go * (v / l); p.vel = {}; }
         if (riding == 2) {
             p.pos = top; p.vel = {}; p.yaw = truckYaw; if (stopT <= 0) { brakeT += dt / 1.55f; if (brakeT > 1) brakeT -= 1;
