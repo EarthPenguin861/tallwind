@@ -265,7 +265,7 @@ void Game::stepActs(float dt) {
 static V3 kerbNear(V3 c) { float x = floorf(c.x / PITCH) * PITCH + STREET / 2 + 3, z = floorf(c.z / PITCH) * PITCH + STREET / 2 + 3; return {clampf(x, -HALF + 14, HALF - 70), .18f, clampf(z, -HALF + 14, HALF - 70)}; }
 void Game::enterStage() {
     const Stage& s = book(cur).stages[stageAt]; const bool fetched = fetching && !suitOff && fetchIn < 0; if (fetched) goal = fetchGoal; fetching = false;
-    if (suitOff && needsSuit(s) && (inRoom < 0 || suitRoom == inRoom || (s.kind == ST_FIGHT && s.b < .5f))) { // the step waits until he has it on again
+    if (suitOff && needsSuit(s) && (inRoom < 0 || suitRoom == inRoom || ((s.kind == ST_FIGHT || s.kind == ST_GUARD) && s.b < .5f))) { // the step waits until he has it on again
         fetching = true; fetchIn = inRoom; fetchAt = p.pos; { const float g = city.floorAt(p.pos + V3{0,.5f,0}); if (g > -1) fetchAt.y = g; } fetchGoal = goal; hasGoal = false; limit = 0; path.clear(); clearSet(); foes.clear(); shots.clear(); if (inRoom >= 0 && !pileHere() && spareT <= 0) spareT = 15; return; }
     if (inRoom >= 0 && !(s.kind == ST_SCENE || s.kind == ST_CHOICE || placeOf(s) == inRoom || ((s.kind == ST_FIGHT || s.kind == ST_GUARD) && s.b < .5f))) { leaving = true; hasGoal = false; objective = "Go outside"; limit = 0; path.clear(); return; } objective = s.goal; hasGoal = false; limit = s.limit; timer = 0; wave = 0; pathAt = 0; path.clear(); V3 from = fetched ? fetchAt : stageAt ? p.pos : acts[size_t(cur)].at;
     clearSet(); switch (s.kind) {
