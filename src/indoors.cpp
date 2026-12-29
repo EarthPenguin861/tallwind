@@ -92,7 +92,7 @@ void Game::sendFoe(const Stage& s) { // the next one of the step's list, in thro
     V3 at = goal; for (int i = 0; i < 12; i++) { V3 q = goal + yawDir(job.next * 2.4f + i * .52f) * 11; q.y = city.floorAt(goal + flat(q - goal) + V3{0,.6f,0}); if (fabsf(q.y - goal.y) < .5f && freeAt(q)) { at = q; break; } } squad(one, at);
 }
 void Game::retryJob(const char* why) { // the same step again, from where it began
-    note(why, "Try that part again"); sfx(S_FAIL, .8f); gfx.flash = .6f; gfx.flashCol = {.02f,.02f,.05f}; foes.clear(); shots.clear(); lines.clear(); lineT = 0; extras.clear(); const V3 back = job.on ? job.from : setFrom; p.hp = p.maxHp; tries++; suitBack(); reset(back); lastSafe = p.pos; if (inRoom >= 0) { camYaw = p.yaw = rooms.r[inRoom].inYaw; camDist = 2.4f; } enterStage();
+    note(why, "Try that part again"); sfx(S_FAIL, .8f); gfx.flash = .6f; gfx.flashCol = {.02f,.02f,.05f}; foes.clear(); shots.clear(); clearDevices(); lines.clear(); lineT = 0; extras.clear(); const V3 back = job.on ? job.from : setFrom; p.hp = p.maxHp; tries++; suitBack(); reset(back); lastSafe = p.pos; if (inRoom >= 0) { camYaw = p.yaw = rooms.r[inRoom].inYaw; camDist = 2.4f; } enterStage();
 }
 
 // ---- Every frame

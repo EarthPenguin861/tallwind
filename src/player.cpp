@@ -150,7 +150,7 @@ bool Game::grabLine() { // falling past a line: catch it and carry on along it
     return false;
 }
 void Game::findZip() { // the ledge closest to the middle of the view
-    zipOk = lineFits = false; if (suitOff || p.move == Move::Zip || p.move == Move::Down) return;
+    zipOk = lineFits = pullOk = false; if (suitOff || p.move == Move::Zip || p.move == Move::Down) return;
     V3 o = p.pos + V3{0, 1.4f, 0}; float bs = pad.remote ? .86f : -1; const float cone = cosf(HELP); V3 f = gfx.cam.f, e = gfx.cam.eye;
     city.near(o - V3{70, 45, 70}, o + V3{70, 60, 70}, [&](const Box& b, int) {
         if (b.hi.y < 4 || b.hi.x - b.lo.x < 1.5f || b.hi.z - b.lo.z < 1.5f) return;
@@ -166,6 +166,27 @@ void Game::findZip() { // the ledge closest to the middle of the view
         bs = k; zipSpot = c; zipOk = true;
     });
     lineFits = zipOk && !pad.remote && p.move == Move::Ground && p.pos.y > 4 && lineClear(); // never offers a line that cannot be strung
+    findPull();
+}
+// Where L2 takes him: the ledge if there is one near the middle of the view (above), and else whatever real surface is in the middle of it:
+// a wall, which he holds on to, a roof or the ground, which he lands on. Never through anything: the way there must be clear for all of him.
+void Game::findPull() {
+    if (zipOk) { pullOk = true; pullKind = 0; pullSpot = pullTo = zipSpot; return; }
+    if (pad.remote || noPower) return;
+    const V3 o = p.pos + V3{0,1.4f,0}, e = gfx.cam.eye, f = gfx.cam.f; const Hit h = city.ray(e + f * (std::max(0.f, dot(o - e, f)) + .5f), f, 60);
+    if (h.box < 0) return; const float d = len(h.p - o); if (d < 6 || d > 50 || !city.sees(o, h.p + h.n * .15f)) return;
+    V3 seen; if (!city.skin(e, h.p, 2, 1.5f, seen) || len(seen - h.p) > 1) return; // there is something drawn there to hold
+    const Box& b = city.boxes[size_t(h.box)]; V3 to = h.p; int kind = 1;
+    auto onTop = [&](V3 q) { const float ix = std::min(.45f, (b.hi.x - b.lo.x) / 2), iz = std::min(.45f, (b.hi.z - b.lo.z) / 2); to = {clampf(q.x, b.lo.x + ix, b.hi.x - ix), b.hi.y, clampf(q.z, b.lo.z + iz, b.hi.z - iz)}; kind = b.hi.y > 4 && std::min({to.x - b.lo.x, b.hi.x - to.x, to.z - b.lo.z, b.hi.z - to.z}) < .8f ? 0 : 1; };
+    auto clear = [&](V3 q) { bool free = true; city.near(q + V3{-RAD * .9f, .1f, -RAD * .9f}, q + V3{RAD * .9f, 1.7f, RAD * .9f}, [&](const Box&, int) { free = false; }); if (!free) return false; const V3 side = norm(cross(flat(q - p.pos), {0,1,0}), {1,0,0}) * (RAD * .8f); for (int k = -1; k <= 1; k++) for (float up : {.45f, 1.5f}) if (!city.sees(p.pos + side * float(k) + V3{0,up,0}, q + side * float(k) + V3{0,up,0})) return false; return true; };
+    if (h.n.y > .5f) { if (b.hi.x - b.lo.x < 1.2f || b.hi.z - b.lo.z < 1.2f) return; onTop(h.p); }
+    else if (h.n.y > -.5f) {
+        const float wide = fabsf(h.n.x) > .5f ? b.hi.z - b.lo.z : b.hi.x - b.lo.x; if (!b.anchor || wide < 1.2f || b.hi.y - b.lo.y < 2) return;
+        bool up = false; if (b.hi.y - h.p.y < 1.3f) { onTop(h.p - h.n * .6f); up = clear(to); } // just under the edge of a roof: up on to it, if the way over the edge is open
+        if (!up) { kind = 1; to = h.p + h.n * (RAD + .02f); to.y = h.p.y - 1; const float g = city.floorAt(to + V3{0,.3f,0}); if (to.y < g + .3f) to.y = g; else kind = 2; }
+    } else return; // nothing to hold on the underside of things
+    if (!clear(to)) return;
+    pullOk = true; pullKind = kind; pullSpot = seen; pullTo = to; pullN = h.n;
 }
 void Game::land(float s) {
     shakeLoad((s - 16) * .024f);
@@ -183,7 +204,7 @@ void Game::playerInput(float dt) {
     if (hit(&Pad::r2) || zip || (pad.remote && hit(&Pad::a))) dry = false;
     if (!tether) p.released = true; // one press, one thread: the next needs a new press
     if (p.move == Move::Down || p.move == Move::Hurt) return;
-    if (hit(&Pad::left)) { gadget = (gadget + gadgetsOpen() - 1) % gadgetsOpen(); sfx(S_UI); } if (hit(&Pad::right)) { gadget = (gadget + 1) % gadgetsOpen(); sfx(S_UI); } if (hit(&Pad::r1) && !pad.remote && !suitOff) useGadget();
+    holdSwitch(dt); if (screen != Screen::Play) return; if (hit(&Pad::r1) && !pad.remote) { if (gadgetsUsable()) useGadget(); else { if (suitOff) note("No gadgets without the suit", "Put it back on to use them"); sfx(S_UI, .5f, .6f); } }
     xHold = pad.x ? xHold + dt : 0;
     if (xHold > .20f && xHold < .6f && p.move == Move::Attack && !launching && p.yankT <= 0 && p.pos.y < city.floorAt(p.pos) + .6f) { launching = true; p.combo = 4; p.stateT = .02f; p.struck = false; sfx(S_WHOOSH, .7f, .8f); } // keep holding: launch
     if (!onG) p.sling = 0; /* a charge is only good for the ground it was made on */ if (onG || p.move == Move::Wall || p.move == Move::Zip || (p.move == Move::Line && (p.ride < 0 || p.aboard)) || (p.move == Move::Swing && p.stateT > .5f)) p.hopped = p.dodged = false; // something real to push off again
@@ -204,12 +225,15 @@ void Game::playerInput(float dt) {
     if (hit(&Pad::y) && use == U_NONE && !(onG && cur < 0 && tut >= 4 && nearestAct(2.6f) >= 0)) { yank(); return; }
     if (hit(&Pad::l1) && p.focusBar >= 100) { int i = pickFoe(14, -1); if (i >= 0) { p.focusBar = 0; for (size_t k = 0; k < foes.size(); k++) if (!foes[k].dead && len(foes[k].pos - p.pos) < (has(1, 2) ? 13.5f : 9.f)) strike(foes[k], 90, norm(flat(foes[k].pos - p.pos)) * 13 + V3{0,7,0}, true); shake = 1; slow = .5f; sfx(S_SLAM); for (int k = 1; k < 4; k++) burst(p.pos + V3{0,.4f,0}, 20, {.95f,.72f,.35f}, 5.f * k, .16f, .6f, true, 3); return; } }
     if (onG && !pad.remote && pad.l2 && (pad.r2 || p.sling > 0)) { // hold both triggers to brace, let go to launch
-        if (p.sling > 0 || brace()) { p.sling = std::min(1.f, p.sling + dt / .75f); p.yaw = wrapPi(p.yaw + wrapPi(camYaw - p.yaw) * damp(14, dt)); p.charge = 0; return; } dryFire(); }
+        if (p.sling > 0 || brace()) { pullT = 0; p.sling = std::min(1.f, p.sling + dt / .75f); p.yaw = wrapPi(p.yaw + wrapPi(camYaw - p.yaw) * damp(14, dt)); p.charge = 0; return; } dryFire(); }
     if (onG && p.sling > 0) { if (p.sling > .12f) { launch(); return; } p.sling = 0; }
     if (zip && p.move != Move::Zip && p.move != Move::Line && grabDrone()) return;
-    if (zip && !onG && !zipOk && p.move != Move::Zip && p.move != Move::Wall && p.move != Move::Line) dryFire(); // no ledge, no pull: thin air holds no thread
-    if (zip && zipOk && p.move != Move::Zip) {
-        p.move = Move::Zip; p.stateT = 0; p.zipFrom = p.pos; p.zipTo = zipSpot; { const V3 o = p.pos + V3{0,1.4f,0}, x = norm(cross(flat(p.zipTo - o), {0,1,0}), {1,0,0}) * .25f; for (int i = 0; i < 2; i++) { const V3 q = p.zipTo + (i ? x : -x); if (!city.skin(o, q, 3, .1f, p.hook[i]) && !city.skin(q + V3{0,1.5f,0}, q, 1.5f, .3f, p.hook[i])) p.hook[i] = q; } } /* the wall or the ledge he sees, one for each hand */ p.zipBoost = 0; p.diving = false; p.flipping = false; p.vel = {}; sfx(S_ZIP); sfx(S_SHOOT, .6f, 1.3f); if (tut == 3) tutCount++; return;
+    bool pull = zip && pullOk && p.move != Move::Zip; if (zip && !pullOk && p.move != Move::Zip) dryFire(); // nothing there to hold: thin air takes no thread
+    if (pull && onG && !zipOk) { pullT = .12f; pull = false; } // on the ground, a moment for R2 to join it and make a launch instead
+    if (pullT > 0) { if (!onG || pad.r2 || !pullOk) pullT = 0; else if ((pullT -= dt) <= 0) { pullT = 0; pull = true; } }
+    if (pull) {
+        p.zipKind = pullKind; p.zipN = pullN; p.clung = false; p.move = Move::Zip; p.stateT = 0; p.zipFrom = p.pos; p.zipTo = pullTo; const V3 o = p.pos + V3{0,1.4f,0}; if (!pullKind) { const V3 x = norm(cross(flat(p.zipTo - o), {0,1,0}), {1,0,0}) * .25f; for (int i = 0; i < 2; i++) { const V3 q = p.zipTo + (i ? x : -x); if (!city.skin(o, q, 3, .1f, p.hook[i]) && !city.skin(q + V3{0,1.5f,0}, q, 1.5f, .3f, p.hook[i])) p.hook[i] = q; } } /* the wall or the ledge he sees, one for each hand */
+        else { const V3 x = norm(fabsf(pullN.y) > .5f ? cross(flat(pullSpot - p.pos), {0,1,0}) : cross({0,1,0}, pullN), {1,0,0}) * .25f; for (int i = 0; i < 2; i++) { const V3 q = pullSpot + (i ? x : -x); if (!city.skin(q + pullN, q, .9f, .3f, p.hook[i]) || !city.sees(o, p.hook[i] + norm(o - p.hook[i]) * .3f)) p.hook[i] = pullSpot; } } /* both ends on the very surface in the middle */ p.zipBoost = 0; p.diving = false; p.flipping = false; p.vel = {}; sfx(S_ZIP); sfx(S_SHOOT, .6f, 1.3f); if (tut == 3) tutCount++; return;
     }
     } else if (zip) dryFire();
     switch (p.move) {
@@ -227,7 +251,7 @@ void Game::playerInput(float dt) {
     case Move::Wall:
         if (jump || (pad.remote && hit(&Pad::a))) { V3 out = p.wallN; p.vel = out * 9 + V3{0, 10.5f, 0} + w * 7 + flat(p.vel) * .55f; p.move = Move::Air; p.airT = .2f; p.released = false; p.chainT = .4f; p.stateT = 0; p.wallT = -.35f; sfx(S_JUMP); burst(p.pos + V3{0,.6f,0}, 6, {.6f,.55f,.5f}, 2, .2f, .4f, false); }
         else if (tether && !pad.remote && p.stateT > .18f && len(w) > .5f && dot(norm(w), p.wallN) > .3f) { float s = std::max(len(p.vel) * .95f, 17.f); p.vel = norm(norm(w) + p.wallN * .5f) * s + V3{0, 7.5f, 0}; p.move = Move::Air; p.airT = .2f; p.released = false; p.chainT = .2f; p.stateT = 0; p.wallT = -.35f; sfx(S_JUMP); }
-        else if (!tether && !pad.remote) { p.vel = p.vel * .7f + p.wallN * 2.5f; p.move = Move::Air; p.airT = .1f; p.stateT = 0; p.wallT = -.25f; } break;
+        else if ((!tether && !pad.remote && (!p.clung || noPower)) || (p.clung && hit(&Pad::b))) { p.clung = false; p.vel = p.vel * .7f + p.wallN * 2.5f; p.move = Move::Air; p.airT = .1f; p.stateT = 0; p.wallT = -.25f; } break;
     case Move::Zip: if (jump) p.zipBoost = .35f; break;
     case Move::Line: if (p.ride >= 0) { if (jump || dodge || atk || (pad.remote && (hit(&Pad::a) || hit(&Pad::x)))) letGo(jump || (pad.remote && hit(&Pad::a)), atk || (pad.remote && hit(&Pad::x))); break; } if (jump || dodge) { p.vel += V3{0, jump ? 11.f : 0.f, 0}; p.move = Move::Air; p.airT = .15f; p.stateT = 0; p.lineT = .6f; p.released = !pad.r2; sfx(jump ? S_JUMP : S_RELEASE); } break;
     default: break;
@@ -235,6 +259,7 @@ void Game::playerInput(float dt) {
     (void)look;
 }
 void Game::stepPlayer(float dt) {
+    if (p.move != Move::Wall) p.clung = false;
     V3 w = wish(); float in = len(w); p.stateT += dt; p.airT += dt; p.invuln -= dt; p.coyote -= dt; p.hardLand -= dt; p.comboT -= dt; p.regen += dt; p.zipBoost -= dt; p.chainT -= dt; p.lineT -= dt; p.rest -= dt; if (p.jumpT > 0) { p.jumpT -= dt; if (p.move == Move::Air) p.vel.y += 35 * dt; } noAnchor -= dt; p.line = std::min(1.f, p.line + dt * 9);
     if (p.wallT < 0) p.wallT = std::min(0.f, p.wallT + dt);
     if (p.regen > 7 && p.hp > 0) p.hp = std::min(p.maxHp, p.hp + dt * 6);
@@ -276,14 +301,16 @@ void Game::stepPlayer(float dt) {
     case Move::Wall: {
         p.wallT += dt; V3 n = p.wallN, up{0,1,0}, side = cross(up, n); float vert = 0, hor = 0;
         if (in > .1f) { vert = -dot(w, n); hor = dot(w, side); if (vert < -.5f && fabsf(hor) < .4f) vert = -1; } else if (pad.remote) vert = 1;
-        float carry = len(p.vel); V3 t = up * vert * std::max(19.f, carry * .97f) + side * hor * std::max(21.f, carry * .97f); if (in < .1f && !pad.remote) t = up * -1.f; p.vel += (t - p.vel) * damp(carry > 21 ? 2.4f : 5.f, dt); p.vel -= n * 3;
+        float carry = len(p.vel); V3 t = up * vert * std::max(19.f, carry * .97f) + side * hor * std::max(21.f, carry * .97f); if (pad.r2) p.clung = false; if (in < .1f && !pad.remote) t = up * (p.clung ? 0.f : -1.f); p.vel += (t - p.vel) * damp(carry > 21 ? 2.4f : 5.f, dt); p.vel -= n * 3;
         if (len(p.vel) > 2) p.yaw = yawOf(fabsf(hor) > .3f ? side * hor : -n);
         break; }
     case Move::Zip: {
         V3 to = p.zipTo + V3{0, .25f, 0} - p.pos; float d = len(to), s = std::min(16 + p.stateT * 110, 36.f); V3 u = norm(to); p.yaw = yawOf(flat(to));
+        if (p.zipKind && p.stateT > 2.5f) { p.move = Move::Air; p.airT = .1f; p.stateT = 0; p.vel = u * 4; return; } /* only a ledge is sure enough to be jumped to */
+        if (p.zipKind == 2 && d <= s * dt + .3f) { p.pos = p.zipTo; p.vel = {}; p.move = Move::Wall; p.wallN = p.zipN; p.wallT = 0; p.stateT = 0; p.clung = true; p.released = false; p.diving = p.flipping = false; sfx(S_LAND, .6f, 1.3f); return; } // on a wall he holds on, and there is no leaping off the end of the pull
         if (d <= s * dt + .3f || p.stateT > 2.5f) { p.pos = p.zipTo + V3{0, .02f, 0}; V3 f = norm(flat(p.zipTo - p.zipFrom), yawDir(p.yaw));
             if (p.zipBoost > 0 || (pad.a && !pad.remote)) { p.vel = f * 27 + V3{0, 13, 0}; p.move = Move::Air; p.airT = .1f; p.flipping = true; p.roll = 0; sfx(S_JUMP, 1, .8f); sfx(S_RELEASE); shake = .3f; burst(p.pos, 10, {.62f,.57f,.5f}, 4, .3f, .5f, false); }
-            else { p.vel = {}; p.move = Move::Ground; p.zipPerch = true; p.airT = 0; sfx(S_LAND, .5f, 1.3f); } p.stateT = 0; return; }
+            else { p.vel = {}; p.move = Move::Ground; p.zipPerch = p.zipKind == 0; p.airT = 0; sfx(S_LAND, .5f, 1.3f); } p.stateT = 0; return; }
         p.vel = u * s; p.pos += p.vel * dt; return; }
     case Move::Line: {
         if (p.ride >= 0) { rideDrone(dt); return; }
@@ -342,7 +369,7 @@ void Game::stepPlayer(float dt) {
     } else if (p.move == Move::Ground && city.floorAt(p.pos) < p.pos.y - .35f) { p.move = Move::Air; p.airT = 0; p.stateT = 0; p.charge = 0; if (pad.r2 && !pad.remote) { p.released = false; p.chainT = .4f; } }
     if (p.pos.y < -1.8f) { burst({p.pos.x, -2.5f, p.pos.z}, 40, {.75f,.85f,.88f}, 9, .4f, 1, false); sfx(S_SLAM, .7f, 1.5f); note("Fished out of the harbour"); reset(lastSafe); }
 }
-void Game::reset(V3 at) { p.pos = at + V3{0, .05f, 0}; p.vel = {}; p.move = Move::Ground; p.stateT = 0; p.charge = 0; p.rig.pos = p.pos; p.rig.up = {0,1,0}; p.flipping = p.diving = false; p.crouch = false; p.low = p.changeT = 0; camInit = false; p.invuln = 1.5f; for (auto& s : scarf) for (V3& q : s) q = p.pos + V3{0,1.5f,0}; for (auto& s : scarfV) for (V3& q : s) q = {}; }
+void Game::reset(V3 at) { clearDevices(); leftOn = false; p.pos = at + V3{0, .05f, 0}; p.vel = {}; p.move = Move::Ground; p.stateT = 0; p.charge = 0; p.rig.pos = p.pos; p.rig.up = {0,1,0}; p.flipping = p.diving = false; p.crouch = false; p.low = p.changeT = 0; camInit = false; p.invuln = 1.5f; for (auto& s : scarf) for (V3& q : s) q = p.pos + V3{0,1.5f,0}; for (auto& s : scarfV) for (V3& q : s) q = {}; }
 
 void Game::posePlayer(float dt) {
     Rig& r = p.rig; float s = len(p.vel), hs = len(flat(p.vel)); V3 up{0,1,0}, f = yawDir(p.yaw); float blend = 12; r.ropeArm[0] = r.ropeArm[1] = false; float old = r.phase;
@@ -366,7 +393,7 @@ void Game::posePlayer(float dt) {
         V3 o = p.pos + V3{0,1.2f,0}, rope = norm(p.pivot - o), h = norm(flat(p.vel), f); float ph = sat(.5f + dot(o - p.pivot, h) / std::max(p.rope, 1.f) * .75f); r.set(Anim::Swing); r.phase = ph; up = norm(rope + V3{0,.35f,0}); f = norm(h - up * dot(h, up)); blend = 8;
         r.ropeArm[p.arm] = true; r.ropeTo = p.bent ? p.bend : p.anchor; break; }
     case Move::Wall: {
-        r.set(Anim::WallRun); blend = 24; r.phase += dt * 2 * PI * s / (1.6f + .28f * std::min(s, 20.f)); if (int(old / PI) != int(r.phase / PI)) sfx(S_STEP, .45f, rng.f(1.1f, 1.4f)); V3 v = p.vel - p.wallN * dot(p.vel, p.wallN); up = norm(p.wallN + V3{0,.12f,0}); f = len(v) > 1.5f ? norm(v) : V3{0,1,0}; if (len(v) < 1.5f) { r.set(Anim::Crouch); } break; }
+        r.set(Anim::WallRun); blend = 24; r.phase += dt * 2 * PI * s / (1.6f + .28f * std::min(s, 20.f)); if (int(old / PI) != int(r.phase / PI)) sfx(S_STEP, .45f, rng.f(1.1f, 1.4f)); V3 v = p.vel - p.wallN * dot(p.vel, p.wallN); up = norm(p.wallN + V3{0,.12f,0}); f = len(v) > 1.5f ? norm(v) : V3{0,1,0}; if (len(v) < 1.5f) { r.set(Anim::Crouch); if (loadOn && loadWho >= 0) { r.set(Anim::Zip); up = {0,1,0}; f = -p.wallN; } /* upright against the wall, so that whoever is on his back sits as they should */ } break; }
     case Move::Zip: { r.set(Anim::Zip); V3 d = norm(p.vel); up = norm(V3{0,1,0} * .55f + d * .8f); r.ropeArm[0] = r.ropeArm[1] = true; r.ropeTo = p.zipTo; blend = 16; break; }
     case Move::Line: { r.set(Anim::Zip); V3 d = norm(p.vel, f); up = norm(V3{0,1,0} - flat(d) * .28f); f = norm(flat(d), f); r.ropeArm[0] = r.ropeArm[1] = true; r.ropeTo = p.ride >= 0 && p.ride < int(foes.size()) ? foes[p.ride].pos : p.pos + V3{0, HANG, 0} + d * .25f; blend = 14; break; }
     case Move::Dodge: r.set(Anim::Dodge); flip = p.stateT / .40f * 2 * PI * (dot(p.dodgeDir, f) >= -.1f ? 1 : -1); blend = 22; break;
@@ -375,6 +402,7 @@ void Game::posePlayer(float dt) {
     case Move::Down: r.set(Anim::Down); up = norm(mix3({0,1,0}, -f, sat(p.stateT * 3)) + V3{0,.02f,0}); f = V3{0,1,0}; if (p.stateT < .15f) f = yawDir(p.yaw); break;
     }
     if (p.yankT > 0) { p.yankT -= dt; }
+    if (p.useT > 0) { p.useT -= dt; if (p.move == Move::Ground || p.move == Move::Air || p.move == Move::Attack) { r.ropeArm[1] = true; r.ropeTo = p.useAt; } } // the arm with the gadget goes out
     float k = damp(p.move == Move::Dodge || p.move == Move::Attack ? 25 : 13, dt); r.up = norm(mix3(r.up, up, k), up); r.fwd = norm(mix3(r.fwd, f, k), f); if (fabsf(dot(r.up, r.fwd)) > .98f) r.fwd = f;
     r.flip = flip; r.pos = p.pos;
     if (p.move == Move::Wall || (p.move == Move::Air && p.airT < .7f)) { V3 n = p.wallN; r.pos += n * std::max(0.f, .97f * dot(r.up, n) - RAD); } // the further he leans out from a wall, the further his hips are from it: soles on the brick, never through it

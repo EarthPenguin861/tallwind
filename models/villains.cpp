@@ -100,10 +100,51 @@ void loomNode(Figure& f) { // a filament anchor drilled into a roof, 4.2 m tall;
 void threadSpool(Figure& f) { // a lost spool, 40 cm tall
     f.lathe({{0,.200f},{.030f,.200f},{.034f,.190f},{.125f,.186f},{.140f,.176f},{.140f,.156f},{.128f,.146f},{.060f,.140f}}, {0,0,0}, {0,1,0}, 32, J_PELVIS, MT_PAINT, 5); f.lathe({{.060f,-.140f},{.128f,-.146f},{.140f,-.156f},{.140f,-.176f},{.125f,-.186f},{.034f,-.190f},{.030f,-.200f},{0,-.200f}}, {0,0,0}, {0,1,0}, 32, J_PELVIS, MT_PAINT, 5); std::vector<Prof> w; for (int i = 0; i <= 28; i++) w.push_back({.092f + .012f * sinf(PI * i / 28.f) + (i & 1 ? .0035f : 0),.142f - i * .284f / 28}); f.lathe(w, {0,0,0}, {0,1,0}, 32, J_PELVIS, MT_CLOTH, 7);
 }
+// The three gadgets, worn on the outside of the right forearm. Everything is measured from the elbow; the wrist is 25 cm below it.
+static const V3 WORN{-.8f, 0, -.6f};   // outwards and back, where the camera behind sees it
+void gadgetStrap(Figure& f) { // two bands round the arm, under whichever one he wears
+    for (float y : {-.085f, -.190f}) { const float r = y > -.1f ? .060f : .050f; f.lathe({{r - .004f,y + .010f},{r,y + .006f},{r,y - .006f},{r - .004f,y - .010f}}, {0,0,0}, {0,1,0}, 16, J_PELVIS, MT_LEATHER, 6); } }
+void gadgetBind(Figure& f) { // a drum of silk cord between its two weights
+    const V3 c = WORN * .078f;
+    for (float y : {-.062f, -.214f}) f.lathe({{0,y + .030f},{.016f,y + .026f},{.027f,y + .013f},{.030f,y},{.027f,y - .013f},{.016f,y - .026f},{0,y - .030f}}, c, {0,1,0}, 16, J_PELVIS, MT_METAL, 6);
+    f.lathe({{0,-.090f},{.034f,-.092f},{.036f,-.100f},{.024f,-.104f},{.024f,-.172f},{.036f,-.176f},{.034f,-.184f},{0,-.186f}}, c, {0,1,0}, 16, J_PELVIS, MT_PAINT, 5);
+    std::vector<Prof> w; for (int i = 0; i <= 10; i++) w.push_back({.030f + (i & 1 ? .003f : 0), -.108f - i * .006f}); f.lathe(w, c, {0,1,0}, 16, J_PELVIS, MT_CLOTH, 7);
+}
+void gadgetKnot(Figure& f) { // a flat charge with a lit ring, facing outwards
+    const V3 c = WORN * .070f + V3{0,-.138f,0};
+    f.lathe({{0,.040f},{.026f,.038f},{.032f,.030f}}, c, WORN, 20, J_PELVIS, MT_PAINT, 5); f.lathe({{.032f,.030f},{.048f,.028f}}, c, WORN, 20, J_PELVIS, MT_GLOW, 7); f.lathe({{.048f,.028f},{.064f,.020f},{.068f,.008f},{.064f,-.004f},{.040f,-.010f},{0,-.011f}}, c, WORN, 20, J_PELVIS, MT_METAL, 6);
+}
+void gadgetGust(Figure& f) { // a pressure can with a flared nozzle towards the hand
+    const V3 c = WORN * .086f;
+    f.lathe({{0,-.030f},{.026f,-.034f},{.039f,-.046f},{.040f,-.092f}}, c, {0,1,0}, 16, J_PELVIS, MT_PAINT, 7); f.lathe({{.041f,-.092f},{.041f,-.130f}}, c, {0,1,0}, 16, J_PELVIS, MT_PAINT, 5); f.lathe({{.040f,-.130f},{.040f,-.184f},{.030f,-.196f},{.016f,-.200f}}, c, {0,1,0}, 16, J_PELVIS, MT_PAINT, 7);
+    f.lathe({{.016f,-.200f},{.016f,-.216f},{.030f,-.242f},{.025f,-.244f},{0,-.232f}}, c, {0,1,0}, 16, J_PELVIS, MT_METAL, 6); f.lathe({{0,-.008f},{.010f,-.010f},{.012f,-.032f}}, c, {0,1,0}, 10, J_PELVIS, MT_METAL, 6);
+}
+void gadgetSnap(Figure& f) { // a barbed peg with a coil of line under its cap
+    const V3 c = WORN * .076f; f.lathe({{0,-.052f},{.030f,-.056f},{.034f,-.070f},{.014f,-.078f}}, c, {0,1,0}, 14, J_PELVIS, MT_PAINT, 5); std::vector<Prof> w; for (int i = 0; i <= 8; i++) w.push_back({.018f + (i & 1 ? .006f : 0), -.078f - i * .009f}); f.lathe(w, c, {0,1,0}, 14, J_PELVIS, MT_CLOTH, 7);
+    f.lathe({{.018f,-.150f},{.028f,-.156f},{.012f,-.166f},{.012f,-.186f},{.022f,-.190f},{.006f,-.204f},{0,-.232f}}, c, {0,1,0}, 10, J_PELVIS, MT_METAL, 6);
+}
+void gadgetShock(Figure& f) { // a wound cell with two bare prongs towards the hand
+    const V3 c = WORN * .076f; f.lathe({{0,-.052f},{.028f,-.058f},{.030f,-.074f},{.030f,-.074f}}, c, {0,1,0}, 14, J_PELVIS, MT_METAL, 6); for (int i = 0; i < 4; i++) { const float y = -.080f - i * .024f; f.lathe({{.022f,y},{.036f,y - .005f},{.036f,y - .013f},{.022f,y - .018f}}, c, {0,1,0}, 14, J_PELVIS, MT_PAINT, 5); }
+    f.lathe({{.030f,-.174f},{.026f,-.190f},{0,-.192f}}, c, {0,1,0}, 14, J_PELVIS, MT_METAL, 6); for (int q : {1, -1}) f.lathe({{.006f,-.190f},{.006f,-.232f},{.011f,-.240f},{0,-.252f}}, c + V3{-.6f,0,.8f} * (.017f * q), {0,1,0}, 8, J_PELVIS, MT_GLOW, 7);
+}
+void gadgetReel(Figure& f) { // two wide rims with line between them and a crank, facing outwards
+    const V3 c = WORN * .072f + V3{0,-.138f,0};
+    for (float o : {0.f, .040f}) f.lathe({{.040f,o + .006f},{.062f,o + .006f},{.066f,o},{.062f,o - .006f},{.040f,o - .006f}}, c, WORN, 20, J_PELVIS, MT_PAINT, 5);
+    f.lathe({{.040f,.034f},{.046f,.026f},{.042f,.020f},{.046f,.014f},{.040f,.006f}}, c, WORN, 20, J_PELVIS, MT_CLOTH, 7); f.lathe({{0,.056f},{.014f,.054f},{.018f,.040f},{.040f,.038f}}, c, WORN, 12, J_PELVIS, MT_METAL, 6);
+    f.lathe({{0,.078f},{.011f,.074f},{.011f,.044f}}, c + V3{0,.040f,0}, WORN, 10, J_PELVIS, MT_PAINT, 7);
+}
+void gadgetLift(Figure& f) { // a swollen seed case with three seams that glow
+    const V3 c = WORN * .086f; f.lathe({{0,-.040f},{.018f,-.046f},{.034f,-.064f},{.044f,-.092f},{.045f,-.104f}}, c, {0,1,0}, 16, J_PELVIS, MT_PAINT, 5); f.lathe({{.045f,-.104f},{.050f,-.110f},{.045f,-.116f}}, c, {0,1,0}, 16, J_PELVIS, MT_GLOW, 7); f.lathe({{.045f,-.116f},{.048f,-.140f},{.044f,-.166f}}, c, {0,1,0}, 16, J_PELVIS, MT_PAINT, 5); f.lathe({{.044f,-.166f},{.048f,-.172f},{.040f,-.178f}}, c, {0,1,0}, 16, J_PELVIS, MT_GLOW, 7);
+    f.lathe({{.040f,-.178f},{.026f,-.204f},{.010f,-.214f},{.006f,-.232f},{0,-.234f}}, c, {0,1,0}, 16, J_PELVIS, MT_METAL, 6);
+}
+void gadgetFly(Figure& f) { // a firefly with folded wings: dark head, banded body, a tail that shines
+    const V3 c = WORN * .074f; f.lathe({{0,-.058f},{.018f,-.062f},{.024f,-.078f},{.014f,-.092f}}, c, {0,1,0}, 14, J_PELVIS, MT_METAL, 6); f.lathe({{.014f,-.092f},{.033f,-.102f},{.034f,-.126f},{.026f,-.138f}}, c, {0,1,0}, 14, J_PELVIS, MT_PAINT, 5); f.lathe({{.026f,-.138f},{.036f,-.154f},{.032f,-.182f},{.016f,-.204f},{0,-.210f}}, c, {0,1,0}, 14, J_PELVIS, MT_GLOW, 7);
+    const V3 side{-.6f,0,.8f}; for (int q : {1, -1}) { f.lathe({{0,.060f},{.010f,.035f},{.016f,0},{.010f,-.034f},{0,-.048f}}, c + V3{0,-.158f,0} + WORN * .030f + side * (.038f * q), norm(V3{0,1,0} + side * (.25f * q)), 8, J_PELVIS, MT_GLASS, 7); f.lathe({{0,0},{.004f,-.004f},{.003f,-.052f}}, c + V3{0,-.012f,0} + side * (.016f * q), norm(V3{0,1,0} + side * (.45f * q)), 6, J_PELVIS, MT_METAL, 6); }
+}
 void hero(Figure&); void mothFeelers(Figure&); void beetleFeelers(Figure&); void alex(Figure&); void alexFormal(Figure&); void hairSwept(Figure&); void hairCrop(Figure&); void hairBack(Figure&); void hairCurls(Figure&); void hairBuzz(Figure&); void hairAfro(Figure&); void hairBraids(Figure&); void hairBun(Figure&); void hairTail(Figure&); void hairLong(Figure&); void priya(Figure&); void dez(Figure&); void sam(Figure&); void junie(Figure&); void voss(Figure&); void man(Figure&); void woman(Figure&);
 void sculptBody(BodyKind kind, Model out[LEVELS]) {
     struct Plan { void (*make)(Figure&); int budget[LEVELS]; }; static const Plan P[BODY_COUNT] = { {hero, {56000, 25000, 4800}}, {alex, {36000, 15000, 3000}}, {priya, {44000, 16000, 3000}}, {dez, {44000, 16000, 3000}}, {sam, {42000, 16000, 3000}}, {junie, {42000, 16000, 3000}}, {voss, {46000, 16000, 3000}}, {weaver, {52000, 21000, 4000}},
-        {gadfly, {54000, 22000, 4200}}, {glitch, {46000, 17000, 3200}}, {man, {26000, 7500, 1500}}, {woman, {26000, 7500, 1500}}, {sentry, {36000, 12000, 2400}}, {brute, {38000, 13000, 2600}}, {alexFormal, {42000, 15500, 3000}}, {hairSwept, {15000, 5000, 900}}, {hairCrop, {13000, 4500, 800}}, {hairBack, {15000, 5000, 900}}, {hairCurls, {15000, 5000, 900}}, {hairBuzz, {7000, 2600, 500}}, {hairAfro, {15000, 5000, 900}}, {hairBraids, {16000, 5600, 1000}}, {hairBun, {15000, 5000, 900}}, {hairTail, {15000, 5000, 900}}, {hairLong, {16000, 5600, 1000}}, {mothFeelers, {5000, 2200, 500}}, {beetleFeelers, {2600, 1300, 400}}, {drone, {9000, 4200, 900}}, {riotShield, {2400, 1200, 300}}, {loomNode, {5000, 3000, 900}}, {threadSpool, {3000, 2600, 800}} };
-    static const int WHO[BODY_COUNT] = {0,1,2,3,4,5,6,6,7,8,9,10,-1,-1,1,1,1,1,1,1,1,1,1,1,1,0,0,-1,-1,-1,-1}; const int w = WHO[kind]; HEAD = w < 0 ? nullptr : &humans().who[size_t(w)]; BODY = kind == BODY_JUNIE ? nullptr : HEAD;
+        {gadfly, {54000, 22000, 4200}}, {glitch, {46000, 17000, 3200}}, {man, {26000, 7500, 1500}}, {woman, {26000, 7500, 1500}}, {sentry, {36000, 12000, 2400}}, {brute, {38000, 13000, 2600}}, {alexFormal, {42000, 15500, 3000}}, {hairSwept, {15000, 5000, 900}}, {hairCrop, {13000, 4500, 800}}, {hairBack, {15000, 5000, 900}}, {hairCurls, {15000, 5000, 900}}, {hairBuzz, {7000, 2600, 500}}, {hairAfro, {15000, 5000, 900}}, {hairBraids, {16000, 5600, 1000}}, {hairBun, {15000, 5000, 900}}, {hairTail, {15000, 5000, 900}}, {hairLong, {16000, 5600, 1000}}, {mothFeelers, {5000, 2200, 500}}, {beetleFeelers, {2600, 1300, 400}}, {drone, {9000, 4200, 900}}, {riotShield, {2400, 1200, 300}}, {loomNode, {5000, 3000, 900}}, {threadSpool, {3000, 2600, 800}}, {gadgetBind, {2400, 900, 500}}, {gadgetKnot, {1600, 700, 400}}, {gadgetGust, {2000, 800, 450}}, {gadgetSnap, {1200, 600, 350}}, {gadgetShock, {1600, 700, 400}}, {gadgetReel, {1600, 700, 400}}, {gadgetLift, {1600, 700, 400}}, {gadgetFly, {1600, 700, 400}}, {gadgetStrap, {700, 350, 200}} };
+    static const int WHO[BODY_COUNT] = {0,1,2,3,4,5,6,6,7,8,9,10,-1,-1,1,1,1,1,1,1,1,1,1,1,1,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1}; const int w = WHO[kind]; HEAD = w < 0 ? nullptr : &humans().who[size_t(w)]; BODY = kind == BODY_JUNIE ? nullptr : HEAD;
     Figure f; P[kind].make(f); f.finish(P[kind].budget, out); BODY = HEAD = nullptr;
 }

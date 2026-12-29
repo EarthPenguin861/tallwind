@@ -84,6 +84,8 @@ Pose animPose(Anim a, float ph, float speed) {
     case Anim::Aim: p.r[J_SPINE].x = .08f; p.r[J_PELVIS].y = .5f; p.r[J_HEAD].y = -.4f; arm(p, -1, 1.5f, -.35f, .05f); arm(p, 1, 1.3f, -.4f, .6f); leg(p, 1, -.25f, .12f, .25f); leg(p, -1, .35f, .1f, .35f); p.hip.y = -.05f; break;
     case Anim::Windup: p.r[J_SPINE] = {-.15f, 0, 0}; p.r[J_CHEST].y = .75f; arm(p, -1, -.7f, .7f, 1.7f); arm(p, 1, .9f, .2f, 1.4f); leg(p, 1, .5f, .1f, .6f); leg(p, -1, -.4f, .15f, .5f); p.hip.y = -.1f; break;
     case Anim::Slam: { float k = smooth(.0f, .5f, ph); arm(p, 1, 2.9f, .2f, .3f + .3f * k); arm(p, -1, 2.9f, .2f, .3f + .3f * k); p.r[J_SPINE].x = -.4f * k; leg(p, 1, .3f, .2f, .5f); leg(p, -1, -.2f, .2f, .4f); p.hip.y = -.08f; break; }
+    case Anim::Ride: // carried on his back: knees at his sides, shins hanging back, head up and a little to one side
+        p.r[J_SPINE].x = .16f; p.r[J_HEAD] = {-.06f, .22f, .10f}; arm(p, 1, 1.4f, .1f, .35f); arm(p, -1, 1.4f, .1f, .35f); leg(p, 1, 1.45f, .62f, 1.55f, .3f); leg(p, -1, 1.45f, .62f, 1.55f, .3f); break;
     case Anim::Brace: p.hip.y = -.26f; p.r[J_SPINE].x = -.16f; p.r[J_CHEST].x = -.10f; p.r[J_HEAD].x = .12f; arm(p, 1, 1.5f, .30f, .12f); arm(p, -1, 1.5f, .30f, .12f); leg(p, 1, 1.15f, .16f, 1.05f, -.05f); leg(p, -1, .18f, .16f, 1.05f, .1f); break;
     case Anim::Yank: { float k = smooth(.1f, .5f, ph); p.r[J_CHEST].y = mixf(.4f, -.7f, k); p.r[J_SPINE].x = mixf(.2f, -.2f, k); arm(p, 1, mixf(1.6f, .3f, k), .1f, mixf(.05f, 1.8f, k)); arm(p, -1, mixf(1.3f, -.4f, k), .1f, mixf(.4f, 1.7f, k)); leg(p, 1, .6f, .1f, .7f); leg(p, -1, -.5f, .1f, .4f); p.hip.y = -.14f; break; }
     }

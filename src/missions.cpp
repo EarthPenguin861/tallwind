@@ -10,7 +10,7 @@ static constexpr float TOP = 3.37f, LANE = 5.6f;   // a truck's roof; the outer 
 
 static M4 face(V3 at, float yaw, V3 up = {0,1,0}) { V3 z = yawDir(yaw), y = norm(up), x = norm(cross(y, z)); return translate(at) * basis(x, y, cross(x, y)); }
 bool Game::isSet(StageKind k) { return k >= ST_HUNT && k <= ST_RESCUE; }
-void Game::clearSet() { lights.clear(); needs.clear(); road.clear(); riding = 0; seen = strain = 0; caught = brakes = 0; brakeT = ropeT = stopT = hop = 0; loadOn = false; roadAt = 0; job = Job(); truckV = 0; setTold = 0; }
+void Game::clearSet() { lights.clear(); needs.clear(); road.clear(); riding = 0; seen = strain = 0; caught = brakes = 0; brakeT = ropeT = stopT = hop = 0; loadOn = false; carryT = 0; putT = -1; roadAt = 0; job = Job(); truckV = 0; setTold = 0; }
 static V3 lane(V3 d) { return V3{d.z, 0, -d.x} * LANE; }   // the side of the road a car drives on
 
 // A route over the crossings, by way of one corner, with the two ends of every block in the right lane.
@@ -41,7 +41,7 @@ void Game::enterSet(const Stage& s, V3 from) {
     case ST_RUNAWAY: { // straight down the avenue, towards the far end of the city
         const float x = std::clamp(roundf(from.x / PITCH), -5.f, 5.f) * PITCH, dir = from.z > 0 ? -1.f : 1.f; V3 d{0, 0, dir}; truck = V3{x, 0, clampf(from.z + dir * 48, -HALF + 60, HALF - 60)} + lane(d); truckYaw = yawOf(d); road = {truck, V3{x, 0, dir * (HALF - 34)} + lane(d)}; roadAt = 1; need = std::max(1, int(s.a) - (easier ? 1 : 0)); say("Alex", again ? "Another one with no brakes. I'm starting to see a pattern." : "That truck has no brakes. Why does nothing here have brakes?"); break; }
     case ST_CARRY: {
-        goal = roofNear(from, s.a, s.b, 45); hasGoal = true; loadOn = true; loadWho = *s.foes == 'I' ? int(C_ILSE) : *s.foes == 'J' ? int(C_JUNIE) : -1; cargo = p.pos - yawDir(p.yaw) * 1.1f; cargoV = {}; loadRig.scale = loadWho == C_JUNIE ? .68f : 1; loadRig.fwd = yawDir(p.yaw); if (loadWho == C_JUNIE) say("Alex", "Hold on tight. If you feel sick, shout, and I'll fly nicer."); else say("Alex", loadWho >= 0 ? "Hold still. This is my first day as a bus." : "Don't drop it. Don't drop it. Don't drop it."); break; }
+        goal = roofNear(from, s.a, s.b, 45); hasGoal = true; loadOn = true; loadWho = *s.foes == 'I' ? int(C_ILSE) : *s.foes == 'J' ? int(C_JUNIE) : -1; cargo = p.pos - yawDir(p.yaw) * 1.1f; cargoV = {}; loadRig.scale = loadWho == C_JUNIE ? .68f : 1; loadRig.fwd = yawDir(p.yaw); loadRig.up = {0,1,0}; carryT = 0; putT = -1; leftOn = false; if (loadWho >= 0) { stoodAt = cargo; stoodAt.y = std::max(city.floorAt(cargo + V3{0,.9f,0}), p.pos.y - .5f); if (!city.sees(p.pos + V3{0,.9f,0}, stoodAt + V3{0,.9f,0})) stoodAt = p.pos; loadRig.ropeArm[0] = loadRig.ropeArm[1] = false; loadRig.set(Anim::Idle); loadRig.pos = stoodAt; loadRig.update(0, 0); } if (loadWho == C_JUNIE) say("Alex", "Hold on tight. If you feel sick, shout, and I'll fly nicer."); else say("Alex", loadWho >= 0 ? "Hold still. This is my first day as a bus." : "Don't drop it. Don't drop it. Don't drop it."); break; }
     case ST_RESCUE: {
         Rng g{uint32_t(s.a * 131 + s.b * 17 + story * 29 + 5)}; for (int pass = 0; pass < 300 && int(needs.size()) < int(s.a); pass++) { V3 q = roofNear(from, g.f(60, 150), g.f(-PI, PI), 40); bool ok = len(flat(q - from)) < 190 && (pass > 200 || q.y - from.y < 45); for (const Need& o : needs) ok = ok && len(o.pos - q) > 42; if (!ok) continue; Need n; n.pos = q; n.who = needs.size() & 1 ? -2 : -1; n.full = n.left = 34 + needs.size() * 17.f + len(flat(q - from)) / 11 + std::max(0.f, q.y - from.y) / 5; addExtra(n.who, q, 0); n.rig = extras.back().rig; n.pal = extras.back().pal; extras.pop_back(); needs.push_back(n); }
         say("Priya", "Fires on the roofs. You can't be everywhere at once, so pick."); break; }
@@ -49,7 +49,7 @@ void Game::enterSet(const Stage& s, V3 from) {
     }
 }
 void Game::retrySet(const char* why) { // the same step again, from where it began
-    note(why, "Try that part again"); sfx(S_FAIL, .8f); gfx.flash = .6f; gfx.flashCol = {.02f,.02f,.05f}; foes.clear(); shots.clear(); lines.clear(); lineT = 0; V3 back = setFrom; riding = 0; p.pos = back; p.vel = {}; p.move = Move::Air; p.stateT = p.airT = 0; p.diving = p.flipping = false; p.ride = -1; p.aboard = false; p.hp = p.maxHp; p.released = false; camInit = false; tries++; suitBack(); enterStage();
+    note(why, "Try that part again"); sfx(S_FAIL, .8f); gfx.flash = .6f; gfx.flashCol = {.02f,.02f,.05f}; foes.clear(); shots.clear(); clearDevices(); lines.clear(); lineT = 0; V3 back = setFrom; riding = 0; p.pos = back; p.vel = {}; p.move = Move::Air; p.stateT = p.airT = 0; p.diving = p.flipping = false; p.ride = -1; p.aboard = false; p.hp = p.maxHp; p.released = false; camInit = false; tries++; suitBack(); enterStage();
 }
 float Game::markAt() const { static const float AT[] = {.60f, .42f, .74f, .34f, .66f, .50f}; return AT[brakes % 6]; } // where on the bar the next thread will hold
 void Game::shakeLoad(float k) { if (loadOn && k > 0) { strain += k; if (k > .08f) { sfx(S_WARN, .5f, .8f); shake = std::max(shake, .25f); } } }
@@ -106,14 +106,27 @@ bool Game::stepSet(const Stage& s, float dt) {
         if (left < 2) { retrySet("It got to the crossing."); return false; } if (riding != 2 && far > 170) { retrySet("It got away from you."); return false; } return false; }
     case ST_CARRY: {
         const bool air = p.move != Move::Ground; V3 want = air ? p.pos + V3{0,-2.7f,0} - p.vel * .035f : p.pos - yawDir(p.yaw) * 1.15f; cargoV += (want - cargo) * (55 * dt) - cargoV * std::min(1.f, 9 * dt); cargo += cargoV * dt; if (len(cargo - want) > 3) cargo = want + norm(cargo - want) * 3; if (!air) { float y = city.floorAt(cargo + V3{0,.9f,0}); if (fabsf(y - p.pos.y) < 1) cargo.y = std::max(cargo.y, y); }
-        if (loadWho >= 0) { loadRig.set(air ? Anim::Fall : len(flat(p.vel)) > 1 ? Anim::Walk : Anim::Idle); loadRig.phase += dt * (air ? 3 : 2 + len(flat(p.vel))); loadRig.fwd = norm(mix3(loadRig.fwd, yawDir(p.yaw), damp(5, dt)), {0,0,1}); loadRig.up = {0,1,0}; loadRig.pos = cargo; loadRig.update(dt, len(flat(p.vel))); }
-        if (len(p.vel) > 31) strain += dt * .16f; strain = std::max(0.f, strain - dt * .035f); if (strain >= 1) { retrySet(loadWho >= 0 ? "That was too rough for them." : "It didn't survive that."); return false; } if (s.limit > 0 && timer > s.limit) { retrySet("Too slow."); return false; }
-        if (there && p.move == Move::Ground) { loadOn = false; addXp(strain < .3f ? 60 : 30); if (strain < .3f) note("Not a scratch"); return true; } return false; }
+        if (loadWho >= 0) { carryPerson(dt); if (putT >= 0) { if (putT < 1.3f) return false; loadOn = false; leftOn = true; leftWho = loadWho; addXp(strain < .3f ? 60 : 30); if (strain < .3f) note("Not a scratch"); return true; } if (there && p.move == Move::Ground) { putT = 0; putAt = p.pos - yawDir(p.yaw) * .8f; if (!city.sees(p.pos + V3{0,.9f,0}, putAt + V3{0,.9f,0}) || fabsf(city.floorAt(putAt + V3{0,.6f,0}) - p.pos.y) > .5f) putAt = p.pos + yawDir(p.yaw) * .8f; putAt.y = city.floorAt(putAt + V3{0,.6f,0}); if (fabsf(putAt.y - p.pos.y) > .5f) putAt = p.pos; sfx(S_LAND, .25f, 1.4f); } }
+        if (putT < 0 && len(p.vel) > 31) strain += dt * .16f; strain = std::max(0.f, strain - dt * .035f); if (strain >= 1) { retrySet(loadWho >= 0 ? "That was too rough for them." : "It didn't survive that."); return false; } if (s.limit > 0 && timer > s.limit) { retrySet("Too slow."); return false; }
+        if (loadWho < 0 && there && p.move == Move::Ground) { loadOn = false; addXp(strain < .3f ? 60 : 30); if (strain < .3f) note("Not a scratch"); return true; } return false; }
     case ST_RESCUE: {
         int wait = 0, lost_ = 0, safe = 0; for (Need& n : needs) { n.rig.phase += dt * 5; if (n.state == 0) { n.left -= dt; if (len(p.pos - n.pos) < 5.2f) { n.state = 1; sfx(S_DONE, .8f); burst(n.pos + V3{0,1,0}, 30, SILK, 6, .09f, .8f, true, 3); addXp(30); note("One out", ""); } else if (n.left <= 0) { n.state = 2; sfx(S_FAIL, .8f, .7f); gfx.flash = .4f; gfx.flashCol = {.10f,.03f,.02f}; note("Too late for one of them"); } } n.rig.up = {0,1,0}; V3 see = flat(p.pos - n.pos); if (len(see) > .5f) n.rig.fwd = norm(see); n.rig.pos = n.pos; n.rig.set(n.state == 0 ? (n.left < 12 ? Anim::Crouch : Anim::Brace) : Anim::Idle); if (len(see) < 160) n.rig.update(dt, 0); wait += n.state == 0; lost_ += n.state == 2; safe += n.state == 1; }
         objective = std::string(s.goal) + ": " + std::to_string(safe) + " of " + std::to_string(needs.size()); if (lost_ > int(s.b)) { retrySet("You couldn't get to enough of them."); return false; } if (!wait) { say("Alex", lost_ ? "I wasn't fast enough. I'm never fast enough." : "Everyone's out. Everyone."); return true; } return false; }
     default: return true;
     }
+}
+
+// Somebody carried rides on his back, arms round his shoulders and knees at his sides, and follows him through every pose.
+// Picking them up and setting them down is the same path, run one way and then the other.
+void Game::carryPerson(float dt) {
+    const Rig& me = p.rig; const M4& chest = me.world[J_CHEST]; const float s = loadRig.scale;
+    carryT = std::min(1.f, carryT + dt / .8f); if (putT >= 0) putT += dt;
+    float k = putT >= 0 ? 1 - sat(putT / .9f) : carryT; k = k * k * (3 - 2 * k);
+    const V3 seat = me.at(J_SPINE, {0, -.04f, -.29f - (s - .68f) * .16f}), foot = putT >= 0 ? putAt : stoodAt;
+    loadRig.up = norm(mix3({0,1,0}, norm(chest.dir({0,1,0})), k), {0,1,0}); loadRig.fwd = norm(mix3(yawDir(p.yaw), norm(chest.dir({0,0,1})), k), {0,0,1});
+    loadRig.pos = mix3(foot, seat - V3{0, .95f * s, 0}, k) + V3{0, sinf(k * PI) * .25f, 0};
+    loadRig.set(k > .45f ? Anim::Ride : Anim::Idle); loadRig.phase += dt * 2; loadRig.ropeArm[0] = loadRig.ropeArm[1] = k > .7f; loadRig.ropeTo = me.at(J_CHEST, {0, .27f, .17f});
+    loadRig.update(dt, 0, 14); cargo = loadRig.pos;
 }
 
 // ---- What it looks like (the light on the ground is exactly what a guard can see)
@@ -123,6 +136,7 @@ void Game::drawSet() { // in the world, with the solid things
     if (inStage(ST_RUNAWAY) && !road.empty()) { truckAt(truck, {.60f,.30f,.05f}); }
     for (const Light& l : lights) gfx.prop(BODY_DRONE, face(l.from, time * .3f + l.phase) * scaleM(2.4f), lookOf(BODY_DRONE), l.from);
     if (loadOn) { if (loadWho >= 0) gfx.body(loadWho == C_JUNIE ? BODY_JUNIE : BODY_WOMAN, loadRig, CAST_PAL[loadWho]); else gfx.prop(BODY_SPOOL, face(cargo + V3{0,.45f,0}, p.yaw) * scaleM(2.2f), lookOf(BODY_SPOOL), cargo); }
+    else if (leftOn && len(p.pos - loadRig.pos) < 30) gfx.body(leftWho == C_JUNIE ? BODY_JUNIE : BODY_WOMAN, loadRig, CAST_PAL[leftWho]); // set down, and still standing there
     for (const Need& n : needs) if (n.state != 2 && len(n.pos - p.pos) < 220) gfx.body(n.who == -1 ? BODY_MAN : BODY_WOMAN, n.rig, n.pal);
 }
 void Game::drawSetFx() {
@@ -130,7 +144,7 @@ void Game::drawSetFx() {
     for (const Light& l : lights) { V3 ax = norm(l.at - l.from), end = l.from + ax * std::min(city.ray(l.from, ax, 130).t, 130.f); float R = 7.f * len(end - l.from) / 60; V3 c = l.on > 0 ? RUST : LAMP; gfx.ribbon(l.from, end, .35f, R, c, .13f, .035f, true); gfx.ribbon(l.from, end, .15f, R * .5f, c, .10f, .02f, true); gfx.ringFx(end + V3{0,.12f,0}, {0,1,0}, R, .28f, c, .75f); gfx.sprite(l.from, 2.2f, c, .9f, true); gfx.sprite(end + V3{0,.5f,0}, R * 1.1f, c, .16f, true); }
     for (const Foe& f : foes) if (f.calm && !f.dead && len(f.pos - p.pos) < 90) { V3 o = f.pos + V3{0,.10f,0}, c = mix3(AMBER, RUST, sat(f.alert * 1.4f)); const int N = 8; for (int i = 0; i < N; i++) { float a = -.57f + 1.14f * i / N, b = -.57f + 1.14f * (i + 1) / N; gfx.triFx(o, o + yawDir(f.yaw + a) * f.eye, o + yawDir(f.yaw + b) * f.eye, c, .26f + .24f * sat(f.alert)); } { V3 l = o + yawDir(f.yaw - .57f) * f.eye, e = o + yawDir(f.yaw + .57f) * f.eye, q = l; gfx.ribbon(o, l, .02f, .05f, c, .9f, .55f); gfx.ribbon(o, e, .02f, .05f, c, .9f, .55f); for (int i = 1; i <= N; i++) { V3 k = o + yawDir(f.yaw - .57f + 1.14f * i / N) * f.eye; gfx.ribbon(q, k, .05f, .05f, c, .55f, .55f); q = k; } } if (f.alert > .05f) gfx.sprite(f.pos + V3{0,2.35f,0}, .16f + .14f * f.alert, c, 1, true); }
     if (inStage(ST_RUNAWAY)) { if (riding == 1) thread(p.rig.at(J_HAND_L, {0,-.08f,0}), truck + V3{0,TOP,0}, 0); if (ropeT > 0) for (int k = 0; k < 2; k++) thread(truck + V3{0,TOP + .8f,0}, grip[k], .2f); if (truckV > 3) for (int k = 0; k < 2; k++) gfx.sprite(truck - yawDir(truckYaw) * (7.5f + k * 1.5f) + V3{0,.4f,0}, .8f + k * .5f, {.35f,.33f,.30f}, .25f); }
-    if (loadOn && p.move != Move::Ground) { thread(p.rig.at(J_PELVIS), cargo + V3{0, loadWho >= 0 ? 1.45f * loadRig.scale : .7f, 0}, 0); }
+    if (loadOn && loadWho < 0 && p.move != Move::Ground) { thread(p.rig.at(J_PELVIS), cargo + V3{0, .7f, 0}, 0); }
     for (const Need& n : needs) if (n.state != 1) { Rng g{uint32_t(n.full * 100)}; const float k = n.state == 2 ? .5f : 1; for (int i = 0; i < 9; i++) { float t = fmodf(time * .16f + i / 9.f, 1), a = g.f(0, 2 * PI); V3 q = n.pos + yawDir(a) * 2.6f + V3{sinf(time * .7f + i) * 1.2f * t + t * 6, .5f + t * 24, t * 2}; gfx.sprite(q, 1.0f + t * 4.2f, {.13f,.12f,.12f}, (1 - t) * .42f * k); } if (n.state == 0) for (int i = 0; i < 6; i++) { V3 q = n.pos + yawDir(i * 1.05f + .4f) * 2.5f; gfx.sprite(q + V3{0,.35f,0}, .85f, {1.f,.34f,.07f}, .16f, true); for (int k = 0; k < 4; k++) { float ph = time * (6.5f + k) + i * 2.3f + k * 1.7f, tall = (.75f + .45f * sinf(ph)) * (1.25f - k * .17f); V3 b = q + yawDir(k * 1.6f + i) * (.13f * k), m = b + V3{sinf(ph * .7f) * .10f, tall * .5f, cosf(ph * .6f) * .10f}, t = b + V3{sinf(ph * .9f) * .22f, tall, cosf(ph * .8f) * .22f}; gfx.ribbon(b, m, .15f, .13f, {1.f,.40f,.09f}, .42f, .40f, true); gfx.ribbon(m, t, .13f, .01f, {1.f,.40f,.09f}, .40f, .02f, true); gfx.ribbon(b, m, .06f, .05f, {1.f,.72f,.28f}, .5f, .15f, true); } } }
 }
 void Game::setHud(const std::function<void(V3, V3, const std::string&)>& mark) {

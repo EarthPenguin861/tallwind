@@ -5,7 +5,7 @@ enum Joint { J_PELVIS, J_SPINE, J_CHEST, J_HEAD, J_UARM_L, J_FARM_L, J_HAND_L, J
 struct Pose { V3 r[J_COUNT]; V3 hip; };             // joint angles and hip offset
 Pose mixPose(const Pose& a, const Pose& b, float t);
 
-enum class Anim { Idle, Run, Fall, Rise, Dive, Swing, WallRun, Zip, Crouch, Punch1, Punch2, Kick, Upper, Dodge, Hurt, Down, Aim, Windup, Slam, Tuck, Spin, Walk, Guard, Yank, Talk, Brace, Limp, Bound };
+enum class Anim { Idle, Run, Fall, Rise, Dive, Swing, WallRun, Zip, Crouch, Punch1, Punch2, Kick, Upper, Dodge, Hurt, Down, Aim, Windup, Slam, Tuck, Spin, Walk, Guard, Yank, Talk, Brace, Limp, Bound, Ride };
 Pose animPose(Anim a, float phase, float speed);
 
 struct Rig {
@@ -20,4 +20,4 @@ struct Rig {
     V3 at(Joint j, V3 off = {}) const { return world[j].point(off); }
 };
 struct BodyVtx { V3 p; uint32_t n; uint8_t joint[2], weight, color, mat, open, edge, loose; }; // loose: how freely it swings (hair)
-enum BodyKind { BODY_HERO, BODY_ALEX, BODY_PRIYA, BODY_DEZ, BODY_SAM, BODY_JUNIE, BODY_VOSS, BODY_WEAVER, BODY_GADFLY, BODY_GLITCH, BODY_MAN, BODY_WOMAN, BODY_SENTRY, BODY_BRUTE, BODY_FORMAL, BODY_HAIR, BODY_HAIR_CROP, BODY_HAIR_BACK, BODY_HAIR_CURLS, BODY_HAIR_BUZZ, BODY_HAIR_AFRO, BODY_HAIR_BRAIDS, BODY_HAIR_BUN, BODY_HAIR_TAIL, BODY_HAIR_LONG, BODY_MOTH, BODY_BEETLE, BODY_DRONE, BODY_SHIELD, BODY_NODE, BODY_SPOOL, BODY_COUNT }; // cast in story order; from BODY_DRONE on, props in one piece
+enum BodyKind { BODY_HERO, BODY_ALEX, BODY_PRIYA, BODY_DEZ, BODY_SAM, BODY_JUNIE, BODY_VOSS, BODY_WEAVER, BODY_GADFLY, BODY_GLITCH, BODY_MAN, BODY_WOMAN, BODY_SENTRY, BODY_BRUTE, BODY_FORMAL, BODY_HAIR, BODY_HAIR_CROP, BODY_HAIR_BACK, BODY_HAIR_CURLS, BODY_HAIR_BUZZ, BODY_HAIR_AFRO, BODY_HAIR_BRAIDS, BODY_HAIR_BUN, BODY_HAIR_TAIL, BODY_HAIR_LONG, BODY_MOTH, BODY_BEETLE, BODY_DRONE, BODY_SHIELD, BODY_NODE, BODY_SPOOL, BODY_G_BIND, BODY_G_KNOT, BODY_G_GUST, BODY_G_SNAP, BODY_G_SHOCK, BODY_G_REEL, BODY_G_LIFT, BODY_G_FLY, BODY_G_STRAP, BODY_COUNT }; // cast in story order; from BODY_DRONE on, props in one piece

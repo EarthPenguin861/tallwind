@@ -8,6 +8,7 @@ constexpr bool METAL = false;
 #endif
 #include "city.h"
 #include "actor.h"
+#include "assets.h"
 #include "rooms.h"
 struct Palette { V3 c[8]; float glow = 0; };       // glow lights slot 7
 struct Inst { V3 p; float yaw; V3 col; float kind; };  // traffic
@@ -45,6 +46,7 @@ struct Renderer {
     bool project(V3 p, V2& out) const;              // false when behind the camera
     bool visible(V3 lo, V3 hi, const M4& m) const;
     int drawCalls = 0, tris = 0;
+    Model held[8]; void picture(int i, const Palette& p, float cx, float cy, float size); // the gadgets, kept to draw as flat shapes in the interface
     bool timing = false; struct Lap { std::string name; double ms; int tris; }; std::vector<Lap> laps, takeLaps(); // what each pass of the last picture cost, when timing is on; it slows drawing down
     int room = -1; V3 roomLight{1,1,1};             // the inside we are in, and the lamp light on the player
     void thing(int kind, const M4& at, V3 light, float glow = 0) { things.push_back({kind, at, light, glow}); }
@@ -53,7 +55,7 @@ private:
     struct BodyDraw { int kind; float skin[J_COUNT * 16]; Palette pal; V3 pos, sway, head; float headR = 0; };
     struct UiVtx { V2 p, uv; uint32_t c; }; struct UiCmd { int first, count; float clip[4]; bool clipped; };
 public: struct Mirror { V3 n; float d; }; std::vector<Mirror> mirrors; private: GLuint pTwin = 0; void drawTwins(); /* flat shiny surfaces near him, and the people in them */
-    std::vector<BodyDraw> bodies; std::vector<Inst> insts, shown; std::vector<FxVtx> fxA, fxG; std::vector<UiVtx> ui; std::vector<UiCmd> cmds;
+    struct Shape { int i; float size; Palette pal; std::vector<UiVtx> v; }; std::vector<Shape> shapes; /* gadget pictures already worked out */ std::vector<BodyDraw> bodies; std::vector<Inst> insts, shown; std::vector<FxVtx> fxA, fxG; std::vector<UiVtx> ui; std::vector<UiCmd> cmds;
     GLuint pGather = 0, histFbo[2] = {}, histTex[2] = {}; int histAt = 0, beat = 0; bool histOk = false; M4 wasVp; V3 wasFocus; int wasPlace = -2; // the pictures before this one
     void lap(const char* name); int lapTris = 0;
     void programs(); GLuint pAo = 0, pAoB = 0, aoFbo[2] = {}, aoTex[2] = {}, depFbo = 0, depTex = 0; bool aoOk = true, aoTried = false; GLuint rawDepth = 0; float nearDeep = 520, nearWide = 68;
